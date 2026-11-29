@@ -11,9 +11,10 @@ function NavLink({
   children: React.ReactNode
 }) {
   return (
+    // teal-700 keeps at least 4.5:1 contrast on white in light mode.
     <Link
       href={href}
-      className="transition hover:text-teal-500 dark:hover:text-teal-400"
+      className="transition hover:text-teal-700 dark:hover:text-teal-400"
     >
       {children}
     </Link>
