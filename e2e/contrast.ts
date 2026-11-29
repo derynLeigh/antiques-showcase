@@ -3,14 +3,29 @@ import { type Locator } from '@playwright/test'
 // The contrast between an element's text and what's behind it, as WCAG
 // measures it: 4.5 or more is needed for normal-sized text.
 //
-// The browser does the colour work. It paints the background colours of the
-// element and everything it sits inside onto a one-pixel canvas, outermost
-// first, so see-through backgrounds (such as the nav's 90% white) blend as
-// they do on screen. Then it paints the text colour on top. Reading the pixel
-// each time gives plain RGB, whatever format the CSS uses (Tailwind's colours
-// are oklch). Images and blur behind the element aren't counted.
+// The browser does the colour work. It finds every element painted at the
+// middle of this one, from the element down, which takes in what's behind it
+// without being its parent (such as the layout's fixed white panel behind the
+// header). It paints their background colours onto a one-pixel canvas,
+// bottom first, so see-through backgrounds (such as the nav's 90% white)
+// blend as they do on screen. Then it paints the text colour on top. Reading
+// the pixel each time gives plain RGB, whatever format the CSS uses
+// (Tailwind's colours are oklch). Images, blur and anything set to ignore the
+// pointer aren't counted.
 export async function contrastWithBackground(element: Locator) {
   const { text, background } = await element.evaluate((target) => {
+    const box = target.getBoundingClientRect()
+    const stack = document.elementsFromPoint(
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+    )
+    const below = stack.indexOf(target)
+    if (below === -1) {
+      throw new Error(
+        "The element isn't at its own middle: it's off screen, or ignores the pointer",
+      )
+    }
+
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const context = canvas.getContext('2d', { willReadFrequently: true })
@@ -21,10 +36,11 @@ export async function contrastWithBackground(element: Locator) {
       return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
     }
 
-    const backgrounds: string[] = []
-    for (let node: Element | null = target; node; node = node.parentElement) {
-      backgrounds.unshift(getComputedStyle(node).backgroundColor)
-    }
+    // elementsFromPoint lists the topmost first.
+    const backgrounds = stack
+      .slice(below)
+      .reverse()
+      .map((node) => getComputedStyle(node).backgroundColor)
     let background = paint('white') // the browser's own page colour
     for (const colour of backgrounds) background = paint(colour)
     return { text: paint(getComputedStyle(target).color), background }
