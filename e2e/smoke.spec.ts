@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { contrastWithBackground } from './contrast'
+
 // Collects anything the browser reports as an error while a test runs: script
 // errors on the page, and console errors (such as a failed image or script).
 // Vercel's analytics script only exists on Vercel, so its 404 here is
@@ -105,6 +107,30 @@ test.describe('piece page', () => {
       .toBeGreaterThan(0)
     await expect(page.getByText(teaCaddy.story)).toBeVisible()
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('main navigation', () => {
+  test.use({ colorScheme: 'light' })
+
+  // The current page's link is coloured to stand out, and it shows on every
+  // page, so a pale colour there is the easiest to miss.
+  test("the current page's link has enough contrast to read", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(
+      isMobile,
+      "On a phone the links are in the Menu, in the page's own text colour",
+    )
+    await page.goto('/collection')
+
+    const link = page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Collection' })
+
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    expect(await contrastWithBackground(link)).toBeGreaterThanOrEqual(4.5)
   })
 })
 
