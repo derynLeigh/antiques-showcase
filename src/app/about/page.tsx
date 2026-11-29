@@ -24,12 +24,14 @@ function SocialLink({
   children: React.ReactNode
 }) {
   return (
+    // In light mode, teal-700 keeps the 4.5:1 contrast text needs on white,
+    // and the 3:1 an icon needs; teal-500 meets neither.
     <li className={clsx(className, 'flex')}>
       <Link
         href={href}
-        className="group flex text-sm font-medium text-zinc-800 transition hover:text-teal-500 dark:text-zinc-200 dark:hover:text-teal-500"
+        className="group flex text-sm font-medium text-zinc-800 transition hover:text-teal-700 dark:text-zinc-200 dark:hover:text-teal-500"
       >
-        <Icon className="h-6 w-6 flex-none fill-zinc-500 transition group-hover:fill-teal-500" />
+        <Icon className="h-6 w-6 flex-none fill-zinc-500 transition group-hover:fill-teal-700 dark:group-hover:fill-teal-500" />
         <span className="ml-4">{children}</span>
       </Link>
     </li>
