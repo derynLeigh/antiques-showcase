@@ -348,8 +348,7 @@ describe('generateMetadata', () => {
   })
 
   // Next doesn't copy title and description into Open Graph or Twitter, and
-  // without a card type X shows a bare link. The preview photo comes with
-  // BOB-24.
+  // without a card type X shows a bare link.
   it("gives link previews the piece's title and summary", async () => {
     getPiece.mockResolvedValue(teaCaddy)
 
@@ -369,5 +368,36 @@ describe('generateMetadata', () => {
         description: 'An oval silver tea caddy with a domed lid.',
       },
     })
+  })
+
+  // The preview uses the main photo, through Next's image optimiser: a copy
+  // 1200 pixels wide, the size link previews ask for, rather than the
+  // original, which can be too large for some chat apps to show. The address
+  // is relative; the root layout's metadataBase makes it a full one.
+  it('gives link previews the main photo, 1200 pixels wide', async () => {
+    const [side, ...otherPhotos] = connie.images
+    getPiece.mockResolvedValue({
+      ...connie,
+      images: [
+        {
+          ...side,
+          src: { src: '/connie-side.jpg', width: 4032, height: 3024 },
+        },
+        ...otherPhotos,
+      ],
+    })
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'connie' }),
+    })
+
+    expect(metadata.openGraph?.images).toEqual([
+      {
+        url: '/_next/image?url=%2Fconnie-side.jpg&w=1200&q=75',
+        width: 1200,
+        height: 900,
+        alt: 'Silver four-engined airliner model on a stand, from the side',
+      },
+    ])
   })
 })
