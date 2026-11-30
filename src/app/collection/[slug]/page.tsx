@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 
 import { Container } from '@/components/Container'
 import { Prose } from '@/components/Prose'
+import type { Piece } from '@/lib/piece'
 import { getAllPieces, getPiece } from '@/lib/pieces'
 
 export const dynamicParams = false
@@ -31,9 +32,29 @@ export async function generateMetadata({
   return {
     title,
     description,
-    // Link previews in chat apps and social sites. The photo comes with BOB-24.
-    openGraph: { type: 'article', title, description },
+    // Link previews in chat apps and social sites.
+    openGraph: {
+      type: 'article',
+      title,
+      description,
+      images: [previewPhoto(piece.images[0])],
+    },
     twitter: { card: 'summary', title, description },
+  }
+}
+
+// The photo a link preview shows: a copy 1200 pixels wide, the size previews
+// ask for, from Next's image optimiser. The original can be several megabytes,
+// too large for some chat apps to show. The address is relative; the root
+// layout's metadataBase makes it a full one.
+const previewWidth = 1200
+
+function previewPhoto({ src, alt }: Piece['images'][number]) {
+  return {
+    url: `/_next/image?url=${encodeURIComponent(src.src)}&w=${previewWidth}&q=75`,
+    width: previewWidth,
+    height: Math.round((src.height * previewWidth) / src.width),
+    alt,
   }
 }
 
