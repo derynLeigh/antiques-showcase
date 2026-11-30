@@ -29,17 +29,14 @@ export async function generateMetadata({
   if (!piece) notFound()
 
   const { title, summary: description } = piece
+  const images = [previewPhoto(piece.images[0])]
   return {
     title,
     description,
-    // Link previews in chat apps and social sites.
-    openGraph: {
-      type: 'article',
-      title,
-      description,
-      images: [previewPhoto(piece.images[0])],
-    },
-    twitter: { card: 'summary', title, description },
+    // Link previews in chat apps and social sites. X's large-image card shows
+    // the photo across the top, not as a small square beside the text.
+    openGraph: { type: 'article', title, description, images },
+    twitter: { card: 'summary_large_image', title, description, images },
   }
 }
 
