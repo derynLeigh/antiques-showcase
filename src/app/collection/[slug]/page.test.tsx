@@ -347,8 +347,7 @@ describe('generateMetadata', () => {
     })
   })
 
-  // Next doesn't copy title and description into Open Graph or Twitter, and
-  // without a card type X shows a bare link.
+  // Next doesn't copy title and description into Open Graph or Twitter.
   it("gives link previews the piece's title and summary", async () => {
     getPiece.mockResolvedValue(teaCaddy)
 
@@ -363,7 +362,6 @@ describe('generateMetadata', () => {
         description: 'An oval silver tea caddy with a domed lid.',
       },
       twitter: {
-        card: 'summary',
         title: 'Georgian silver tea caddy',
         description: 'An oval silver tea caddy with a domed lid.',
       },
@@ -399,6 +397,29 @@ describe('generateMetadata', () => {
         alt: 'Silver four-engined airliner model on a stand, from the side',
       },
     ])
+  })
+
+  // Without a card type X shows a bare link. summary_large_image shows the
+  // photo across the top of the card, rather than as a small square beside
+  // the text.
+  it('gives X a large-image card with the main photo', async () => {
+    getPiece.mockResolvedValue(teaCaddy)
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+    })
+
+    expect(metadata.twitter).toMatchObject({
+      card: 'summary_large_image',
+      images: [
+        {
+          url: '/_next/image?url=%2Fhero.jpg&w=1200&q=75',
+          width: 100,
+          height: 100,
+          alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+        },
+      ],
+    })
   })
 
   // The optimiser never enlarges a photo, so a smaller one is served at its
