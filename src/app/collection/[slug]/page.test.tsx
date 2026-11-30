@@ -400,4 +400,33 @@ describe('generateMetadata', () => {
       },
     ])
   })
+
+  // The optimiser never enlarges a photo, so a smaller one is served at its
+  // own size, and the preview has to say so.
+  describe('when the main photo is narrower than 1200 pixels', () => {
+    it('gives link previews its own width and height', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        images: [
+          {
+            ...teaCaddy.images[0],
+            src: { src: '/hero.jpg', width: 800, height: 600 },
+          },
+        ],
+      })
+
+      const metadata = await generateMetadata({
+        params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+      })
+
+      expect(metadata.openGraph?.images).toEqual([
+        {
+          url: '/_next/image?url=%2Fhero.jpg&w=1200&q=75',
+          width: 800,
+          height: 600,
+          alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+        },
+      ])
+    })
+  })
 })
