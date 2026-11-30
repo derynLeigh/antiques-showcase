@@ -2,7 +2,8 @@
 # Builds the site with real piece folders, which the normal build can't do
 # until the collection has pieces. Checks that:
 #   1. valid pieces bundle, their photos process, and each gets a prebuilt page
-#      with its own title and link preview tags, linked from the collection page
+#      with its own title and link preview tags (photo included), linked from
+#      the collection page
 #   2. every link from one page to another leads to a page that was built
 #   3. the pages work in real browsers (Chromium and WebKit), with Playwright
 #   4. a piece with problems stops the build, listing what to fix
@@ -45,6 +46,11 @@ for slug in smoke-connie smoke-georgian-tea-caddy; do
   grep -q ' - Site Name</title>' "$page" || fail "$slug has no page title"
   grep -q 'property="og:title"' "$page" || fail "$slug has no og:title"
   grep -q 'name="twitter:card"' "$page" || fail "$slug has no twitter:card"
+  # The preview photo, through the image optimiser, at a full address.
+  grep -qE 'property="og:image" content="https?://[^"]+/_next/image\?url=' "$page" ||
+    fail "$slug has no og:image photo at a full address"
+  grep -qE 'name="twitter:image" content="https?://[^"]+/_next/image\?url=' "$page" ||
+    fail "$slug has no twitter:image photo at a full address"
 done
 grep -q '<title>Georgian silver tea caddy - Site Name</title>' \
   "$pages/smoke-georgian-tea-caddy.html" ||
