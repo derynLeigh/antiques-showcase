@@ -46,14 +46,16 @@ export async function generateMetadata({
 // The photo a link preview shows: a copy 1200 pixels wide, the size previews
 // ask for, from Next's image optimiser. The original can be several megabytes,
 // too large for some chat apps to show. The address is relative; the root
-// layout's metadataBase makes it a full one.
+// layout's metadataBase makes it a full one. The optimiser never enlarges a
+// photo, so a narrower one comes back at its own size, and the preview says so.
 const previewWidth = 1200
 
 function previewPhoto({ src, alt }: Piece['images'][number]) {
+  const width = Math.min(src.width, previewWidth)
   return {
     url: `/_next/image?url=${encodeURIComponent(src.src)}&w=${previewWidth}&q=75`,
-    width: previewWidth,
-    height: Math.round((src.height * previewWidth) / src.width),
+    width,
+    height: Math.round((src.height * width) / src.width),
     alt,
   }
 }
