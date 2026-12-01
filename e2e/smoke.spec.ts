@@ -108,6 +108,40 @@ test.describe('piece page', () => {
     await expect(page.getByText(teaCaddy.story)).toBeVisible()
     expect(errors).toEqual([])
   })
+
+  // Chat apps and social sites read the preview photo from the page's og:image
+  // tags, then fetch it. Its address is on the site's own domain, which isn't
+  // this test server, so the test asks this server for the same path. The
+  // fixture photos are smaller than the 1200 pixels the address asks for, so
+  // this also checks the optimiser serves them at their own size, as stated.
+  test('gives link previews a photo that loads at the size it states', async ({
+    page,
+  }) => {
+    await page.goto(teaCaddy.path)
+
+    // Meta tags have no role or name, so they're found by their property.
+    const tag = (property: string) =>
+      page.locator(`meta[property="${property}"]`).getAttribute('content')
+    const address = new URL((await tag('og:image')) ?? '')
+    const photo = address.pathname + address.search
+    const stated = {
+      width: Number(await tag('og:image:width')),
+      height: Number(await tag('og:image:height')),
+    }
+
+    const response = await page.request.get(photo)
+
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toMatch(/^image\//)
+    const served = await page.evaluate(async (src) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      return { width: image.naturalWidth, height: image.naturalHeight }
+    }, photo)
+    expect(served).toEqual(stated)
+    expect(stated.width).toBeGreaterThan(0)
+  })
 })
 
 test.describe('main navigation', () => {

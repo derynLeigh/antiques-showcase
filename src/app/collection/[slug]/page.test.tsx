@@ -347,9 +347,7 @@ describe('generateMetadata', () => {
     })
   })
 
-  // Next doesn't copy title and description into Open Graph or Twitter, and
-  // without a card type X shows a bare link. The preview photo comes with
-  // BOB-24.
+  // Next doesn't copy title and description into Open Graph or Twitter.
   it("gives link previews the piece's title and summary", async () => {
     getPiece.mockResolvedValue(teaCaddy)
 
@@ -364,10 +362,116 @@ describe('generateMetadata', () => {
         description: 'An oval silver tea caddy with a domed lid.',
       },
       twitter: {
-        card: 'summary',
         title: 'Georgian silver tea caddy',
         description: 'An oval silver tea caddy with a domed lid.',
       },
+    })
+  })
+
+  // The preview uses the main photo, through Next's image optimiser: a copy
+  // 1200 pixels wide, the size link previews ask for, rather than the
+  // original, which can be too large for some chat apps to show. The address
+  // is relative; the root layout's metadataBase makes it a full one.
+  it('gives link previews the main photo, 1200 pixels wide', async () => {
+    const [side, ...otherPhotos] = connie.images
+    getPiece.mockResolvedValue({
+      ...connie,
+      images: [
+        {
+          ...side,
+          src: { src: '/connie-side.jpg', width: 4032, height: 3024 },
+        },
+        ...otherPhotos,
+      ],
+    })
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'connie' }),
+    })
+
+    expect(metadata.openGraph?.images).toEqual([
+      {
+        url: '/_next/image?url=%2Fconnie-side.jpg&w=1200&q=75',
+        width: 1200,
+        height: 900,
+        alt: 'Silver four-engined airliner model on a stand, from the side',
+      },
+    ])
+  })
+
+  // Without a card type X shows a bare link. summary_large_image shows the
+  // photo across the top of the card, rather than as a small square beside
+  // the text.
+  it('gives X a large-image card with the main photo', async () => {
+    getPiece.mockResolvedValue(teaCaddy)
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+    })
+
+    expect(metadata.twitter).toMatchObject({
+      card: 'summary_large_image',
+      images: [
+        {
+          url: '/_next/image?url=%2Fhero.jpg&w=1200&q=75',
+          width: 100,
+          height: 100,
+          alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+        },
+      ],
+    })
+  })
+
+  // A preview's size is in whole pixels: og:image:height="900.3" isn't one,
+  // and a chat app may ignore it.
+  describe("when the photo's height at 1200 wide isn't a whole number", () => {
+    it('gives link previews the nearest whole number of pixels', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        images: [
+          {
+            ...teaCaddy.images[0],
+            src: { src: '/hero.jpg', width: 4000, height: 3001 },
+          },
+        ],
+      })
+
+      const metadata = await generateMetadata({
+        params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+      })
+
+      expect(metadata.openGraph?.images).toMatchObject([
+        { width: 1200, height: 900 },
+      ])
+    })
+  })
+
+  // The optimiser never enlarges a photo, so a smaller one is served at its
+  // own size, and the preview has to say so.
+  describe('when the main photo is narrower than 1200 pixels', () => {
+    it('gives link previews its own width and height', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        images: [
+          {
+            ...teaCaddy.images[0],
+            src: { src: '/hero.jpg', width: 800, height: 600 },
+          },
+        ],
+      })
+
+      const metadata = await generateMetadata({
+        params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+      })
+
+      expect(metadata.openGraph?.images).toEqual([
+        {
+          url: '/_next/image?url=%2Fhero.jpg&w=1200&q=75',
+          width: 800,
+          height: 600,
+          alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+        },
+      ])
     })
   })
 })

@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 
 import { Container } from '@/components/Container'
 import { Prose } from '@/components/Prose'
+import type { Piece } from '@/lib/piece'
 import { getAllPieces, getPiece } from '@/lib/pieces'
 
 export const dynamicParams = false
@@ -28,12 +29,31 @@ export async function generateMetadata({
   if (!piece) notFound()
 
   const { title, summary: description } = piece
+  const images = [previewPhoto(piece.images[0])]
   return {
     title,
     description,
-    // Link previews in chat apps and social sites. The photo comes with BOB-24.
-    openGraph: { type: 'article', title, description },
-    twitter: { card: 'summary', title, description },
+    // Link previews in chat apps and social sites. X's large-image card shows
+    // the photo across the top, not as a small square beside the text.
+    openGraph: { type: 'article', title, description, images },
+    twitter: { card: 'summary_large_image', title, description, images },
+  }
+}
+
+// The photo a link preview shows: a copy 1200 pixels wide, the size previews
+// ask for, from Next's image optimiser. The original can be several megabytes,
+// too large for some chat apps to show. The address is relative; the root
+// layout's metadataBase makes it a full one. The optimiser never enlarges a
+// photo, so a narrower one comes back at its own size, and the preview says so.
+const previewWidth = 1200
+
+function previewPhoto({ src, alt }: Piece['images'][number]) {
+  const width = Math.min(src.width, previewWidth)
+  return {
+    url: `/_next/image?url=${encodeURIComponent(src.src)}&w=${previewWidth}&q=75`,
+    width,
+    height: Math.round((src.height * width) / src.width),
+    alt,
   }
 }
 
