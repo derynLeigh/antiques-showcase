@@ -422,6 +422,30 @@ describe('generateMetadata', () => {
     })
   })
 
+  // A preview's size is in whole pixels: og:image:height="900.3" isn't one,
+  // and a chat app may ignore it.
+  describe("when the photo's height at 1200 wide isn't a whole number", () => {
+    it('gives link previews the nearest whole number of pixels', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        images: [
+          {
+            ...teaCaddy.images[0],
+            src: { src: '/hero.jpg', width: 4000, height: 3001 },
+          },
+        ],
+      })
+
+      const metadata = await generateMetadata({
+        params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+      })
+
+      expect(metadata.openGraph?.images).toMatchObject([
+        { width: 1200, height: 900 },
+      ])
+    })
+  })
+
   // The optimiser never enlarges a photo, so a smaller one is served at its
   // own size, and the preview has to say so.
   describe('when the main photo is narrower than 1200 pixels', () => {
