@@ -131,12 +131,14 @@ export default async function PiecePage({
             </dl>
           </section>
         )}
-        {/* The offer form has its own page, so this is a link styled as a
-            button. It sits just after the key facts, near the top on a
-            phone. */}
-        <Button href={`/collection/${piece.slug}/offer`} className="mt-8">
-          Make an offer or ask a question
-        </Button>
+        {/* Only for pieces the curator has opened to offers. The offer form
+            has its own page, so this is a link styled as a button. It sits
+            just after the key facts, near the top on a phone. */}
+        {piece.openToOffers && (
+          <Button href={`/collection/${piece.slug}/offer`} className="mt-8">
+            Make an offer or ask a question
+          </Button>
+        )}
         {/* The story: the MDX below the piece's details, in the curator's
             voice. Prose sets a comfortable size, line height and spacing for
             reading on a phone, and styles the template's ## headings. */}
