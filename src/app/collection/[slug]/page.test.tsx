@@ -221,6 +221,18 @@ describe('PiecePage', () => {
     })
   })
 
+  describe("when the piece isn't open to offers", () => {
+    it('shows no offer link', async () => {
+      getPiece.mockResolvedValue({ ...teaCaddy, openToOffers: false })
+
+      await renderPiecePage('georgian-tea-caddy')
+
+      expect(
+        screen.queryByRole('link', { name: 'Make an offer or ask a question' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   // The story is the MDX below the piece's details, in the curator's voice.
   it("shows the piece's story below the photos and key facts", async () => {
     getPiece.mockResolvedValue({
