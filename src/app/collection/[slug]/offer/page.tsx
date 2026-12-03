@@ -2,13 +2,19 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { Container } from '@/components/Container'
-import { getPiece } from '@/lib/pieces'
+import { getAllPieces, getPiece } from '@/lib/pieces'
 
-// Stubs for the red tests: Next's defaults.
-export const dynamicParams = true
+// An offer page that wasn't built is a 404 straight away, as on the piece
+// page, rather than rendered on demand from the content folder.
+export const dynamicParams = false
 
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  return []
+// One offer page per piece open to offers, built ahead of time: the pieces
+// whose page shows the offer button.
+export async function generateStaticParams() {
+  const pieces = await getAllPieces()
+  return pieces
+    .filter(({ openToOffers }) => openToOffers)
+    .map(({ slug }) => ({ slug }))
 }
 
 // Where the piece page's "Make an offer or ask a question" button leads. The
