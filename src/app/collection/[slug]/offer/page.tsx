@@ -13,7 +13,9 @@ export default async function OfferPage({
 }) {
   const { slug } = await params
   const piece = await getPiece(slug)
-  if (!piece) notFound()
+  // A piece that isn't open to offers has no offer button, so its offer page
+  // isn't there either.
+  if (!piece?.openToOffers) notFound()
 
   return (
     <Container className="mt-16 lg:mt-32">
