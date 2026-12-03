@@ -1,6 +1,38 @@
-export default async function OfferPage(props: {
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import { Container } from '@/components/Container'
+import { getPiece } from '@/lib/pieces'
+
+// Where the piece page's "Make an offer or ask a question" button leads. The
+// form itself comes with BOB-22.
+export default async function OfferPage({
+  params,
+}: {
   params: Promise<{ slug: string }>
 }) {
-  void props
-  return null
+  const { slug } = await params
+  const piece = await getPiece(slug)
+  if (!piece) notFound()
+
+  return (
+    <Container className="mt-16 lg:mt-32">
+      <div className="mx-auto max-w-2xl">
+        <header className="flex flex-col">
+          <h1 className="mt-6 text-4xl font-bold tracking-tight text-zinc-800 sm:text-5xl dark:text-zinc-100">
+            Make an offer or ask a question
+          </h1>
+          {/* Which piece the offer is about, and the way back to it. */}
+          <p className="order-first text-base text-zinc-600 dark:text-zinc-400">
+            <Link
+              href={`/collection/${piece.slug}`}
+              className="underline hover:text-zinc-800 dark:hover:text-zinc-200"
+            >
+              {piece.title}
+            </Link>
+          </p>
+        </header>
+      </div>
+    </Container>
+  )
 }
