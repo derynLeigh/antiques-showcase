@@ -18,12 +18,18 @@ export async function generateStaticParams() {
     .map(({ slug }) => ({ slug }))
 }
 
-// Stub for the red test.
-export async function generateMetadata(props: {
+// The tab title, with the site name added by the root layout. Naming the
+// piece tells apart several offer pages open in tabs.
+export async function generateMetadata({
+  params,
+}: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
-  void props
-  return {}
+  const { slug } = await params
+  const piece = await getPiece(slug)
+  if (!piece?.openToOffers) notFound()
+
+  return { title: `Make an offer: ${piece.title}` }
 }
 
 // Where the piece page's "Make an offer or ask a question" button leads. The
