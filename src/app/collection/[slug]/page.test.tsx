@@ -207,6 +207,20 @@ describe('PiecePage', () => {
     })
   })
 
+  // The offer form has its own page, so the button is a link: it takes the
+  // visitor somewhere rather than doing something here.
+  describe('when the piece is open to offers', () => {
+    it("links to the piece's offer page", async () => {
+      getPiece.mockResolvedValue({ ...teaCaddy, openToOffers: true })
+
+      await renderPiecePage('georgian-tea-caddy')
+
+      expect(
+        screen.getByRole('link', { name: 'Make an offer or ask a question' }),
+      ).toHaveAttribute('href', '/collection/georgian-tea-caddy/offer')
+    })
+  })
+
   // The story is the MDX below the piece's details, in the curator's voice.
   it("shows the piece's story below the photos and key facts", async () => {
     getPiece.mockResolvedValue({
