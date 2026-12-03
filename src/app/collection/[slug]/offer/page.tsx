@@ -1,3 +1,4 @@
+import { type Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -15,6 +16,14 @@ export async function generateStaticParams() {
   return pieces
     .filter(({ openToOffers }) => openToOffers)
     .map(({ slug }) => ({ slug }))
+}
+
+// Stub for the red test.
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  void props
+  return {}
 }
 
 // Where the piece page's "Make an offer or ask a question" button leads. The

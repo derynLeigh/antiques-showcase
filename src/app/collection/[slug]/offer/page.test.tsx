@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OfferPage, {
   dynamicParams,
+  generateMetadata,
   generateStaticParams,
 } from '@/app/collection/[slug]/offer/page'
 import type { Piece } from '@/lib/piece'
@@ -121,5 +122,21 @@ describe('generateStaticParams', () => {
 describe('dynamicParams', () => {
   it('is false, so only offer pages built ahead of time exist', () => {
     expect(dynamicParams).toBe(false)
+  })
+})
+
+// The root layout's title template adds the site name, so a tab reads
+// "Make an offer: Georgian silver tea caddy - Site Name". Naming the piece
+// tells apart several offer pages open in tabs.
+describe('generateMetadata', () => {
+  it('names the piece in the tab title', async () => {
+    getPiece.mockResolvedValue(teaCaddy)
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'georgian-tea-caddy' }),
+    })
+
+    expect(getPiece).toHaveBeenCalledWith('georgian-tea-caddy')
+    expect(metadata.title).toBe('Make an offer: Georgian silver tea caddy')
   })
 })
