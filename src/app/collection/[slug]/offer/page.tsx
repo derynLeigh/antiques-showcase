@@ -4,6 +4,13 @@ import { notFound } from 'next/navigation'
 import { Container } from '@/components/Container'
 import { getPiece } from '@/lib/pieces'
 
+// Stubs for the red tests: Next's defaults.
+export const dynamicParams = true
+
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
+  return []
+}
+
 // Where the piece page's "Make an offer or ask a question" button leads. The
 // form itself comes with BOB-22.
 export default async function OfferPage({

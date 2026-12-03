@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import OfferPage from '@/app/collection/[slug]/offer/page'
+import OfferPage, {
+  dynamicParams,
+  generateStaticParams,
+} from '@/app/collection/[slug]/offer/page'
 import type { Piece } from '@/lib/piece'
 
 const { getAllPieces, getPiece, notFound } = vi.hoisted(() => ({
@@ -93,5 +96,30 @@ describe('OfferPage', () => {
       ).rejects.toThrow('notFound')
       expect(notFound).toHaveBeenCalled()
     })
+  })
+})
+
+// Next calls this at build time and builds one offer page per slug, only for
+// the pieces whose page shows the offer button.
+describe('generateStaticParams', () => {
+  it('returns the slug of every piece open to offers, and no others', async () => {
+    getAllPieces.mockResolvedValue([
+      teaCaddy,
+      { ...teaCaddy, slug: 'connie', openToOffers: false },
+      { ...teaCaddy, slug: 'pocket-watch' },
+    ])
+
+    expect(await generateStaticParams()).toEqual([
+      { slug: 'georgian-tea-caddy' },
+      { slug: 'pocket-watch' },
+    ])
+  })
+})
+
+// As on the piece page: an address that wasn't built is a 404 straight away,
+// rather than rendered on demand from the content folder.
+describe('dynamicParams', () => {
+  it('is false, so only offer pages built ahead of time exist', () => {
+    expect(dynamicParams).toBe(false)
   })
 })
