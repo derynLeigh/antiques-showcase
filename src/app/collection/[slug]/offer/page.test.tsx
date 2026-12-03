@@ -46,9 +46,6 @@ async function renderOfferPage(slug: string) {
 // to. The form itself comes with BOB-22.
 describe('OfferPage', () => {
   beforeEach(() => {
-    // Forget earlier calls, so a check that notFound was called can't pass on
-    // another test's call. What the stand-ins do is kept.
-    vi.clearAllMocks()
     getPiece.mockResolvedValue(teaCaddy)
   })
 
