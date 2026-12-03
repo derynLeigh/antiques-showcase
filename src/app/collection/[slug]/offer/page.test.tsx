@@ -42,6 +42,9 @@ async function renderOfferPage(slug: string) {
 // to. The form itself comes with BOB-22.
 describe('OfferPage', () => {
   beforeEach(() => {
+    // Forget earlier calls, so a check that notFound was called can't pass on
+    // another test's call. What the stand-ins do is kept.
+    vi.clearAllMocks()
     getPiece.mockResolvedValue(teaCaddy)
   })
 
@@ -65,5 +68,30 @@ describe('OfferPage', () => {
     expect(
       screen.getByRole('link', { name: 'Georgian silver tea caddy' }),
     ).toHaveAttribute('href', '/collection/georgian-tea-caddy')
+  })
+
+  // Already handled: the page can't name a piece it can't find.
+  describe('when no piece has that slug', () => {
+    it('shows the not-found page', async () => {
+      getPiece.mockResolvedValue(undefined)
+
+      await expect(
+        OfferPage({ params: Promise.resolve({ slug: 'no-such-piece' }) }),
+      ).rejects.toThrow('notFound')
+      expect(notFound).toHaveBeenCalled()
+    })
+  })
+
+  // The piece page shows no offer button for these, so the only way here is
+  // by typing or keeping an old address.
+  describe("when the piece isn't open to offers", () => {
+    it('shows the not-found page', async () => {
+      getPiece.mockResolvedValue({ ...teaCaddy, openToOffers: false })
+
+      await expect(
+        OfferPage({ params: Promise.resolve({ slug: 'georgian-tea-caddy' }) }),
+      ).rejects.toThrow('notFound')
+      expect(notFound).toHaveBeenCalled()
+    })
   })
 })
