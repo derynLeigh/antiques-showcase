@@ -38,6 +38,7 @@ const teaCaddy = {
   story: 'Tea was precious enough to keep under lock and key.',
 }
 const connie = {
+  path: '/collection/smoke-connie',
   title: "Lockheed Constellation 'Connie' shop display model",
 }
 
@@ -141,6 +142,45 @@ test.describe('piece page', () => {
     }, photo)
     expect(served).toEqual(stated)
     expect(stated.width).toBeGreaterThan(0)
+  })
+})
+
+// The tea caddy fixture is open to offers and Connie isn't.
+test.describe('offer page', () => {
+  test("is reached from the piece page's offer button", async ({ page }) => {
+    const errors = watchForErrors(page)
+    await page.goto(teaCaddy.path)
+
+    await page
+      .getByRole('link', { name: 'Make an offer or ask a question' })
+      .click()
+
+    await expect(page).toHaveURL(`${teaCaddy.path}/offer`)
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Make an offer or ask a question',
+      }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: teaCaddy.title }),
+    ).toHaveAttribute('href', teaCaddy.path)
+    expect(errors).toEqual([])
+  })
+
+  // Built only for pieces open to offers, so any other is a 404 straight away.
+  test("isn't there for a piece not open to offers", async ({ page }) => {
+    await page.goto(connie.path)
+    await expect(
+      page.getByRole('heading', { level: 1, name: connie.title }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: 'Make an offer or ask a question' }),
+    ).toHaveCount(0)
+
+    const response = await page.goto(`${connie.path}/offer`)
+
+    expect(response?.status()).toBe(404)
   })
 })
 
