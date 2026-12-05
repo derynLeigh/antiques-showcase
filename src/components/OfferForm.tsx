@@ -16,6 +16,10 @@ export function OfferForm({ slug }: { slug: string }) {
       <textarea id="offer-message" name="message" />
 
       <Button type="submit">Send</Button>
+      {/* A link, so nothing is sent and the back button works as expected. */}
+      <Button href={`/collection/${slug}`} variant="secondary">
+        Cancel
+      </Button>
     </form>
   )
 }
