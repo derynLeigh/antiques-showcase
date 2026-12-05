@@ -1,25 +1,65 @@
 import { Button } from '@/components/Button'
 
+const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
+
+// Based on the template's own input style, with two changes so it meets WCAG:
+// the pale border is darkened to zinc-500, so the edge of each box has 3:1
+// contrast in light and dark mode alike, and the faint focus ring is a solid
+// teal outline, so it's clear which field the visitor is typing in.
+const fieldStyles =
+  'mt-2 block w-full appearance-none rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 shadow-md shadow-zinc-800/5 focus:border-teal-700 focus:outline-2 focus:outline-offset-0 focus:outline-teal-700 sm:text-sm dark:bg-zinc-700/15 dark:text-zinc-200 dark:focus:border-teal-400 dark:focus:outline-teal-400'
+
 // The form on a piece's offer page, for making an offer or asking a question.
 // Each field's name is the key its value is sent under. The slug is the
 // piece's, for the way back to it.
 export function OfferForm({ slug }: { slug: string }) {
   return (
-    <form>
-      <label htmlFor="offer-name">Name</label>
-      <input id="offer-name" name="name" type="text" autoComplete="name" />
+    <form className="space-y-6">
+      <div>
+        <label htmlFor="offer-name" className={labelStyles}>
+          Name
+        </label>
+        <input
+          id="offer-name"
+          name="name"
+          type="text"
+          autoComplete="name"
+          className={fieldStyles}
+        />
+      </div>
 
-      <label htmlFor="offer-email">Email</label>
-      <input id="offer-email" name="email" type="email" autoComplete="email" />
+      <div>
+        <label htmlFor="offer-email" className={labelStyles}>
+          Email
+        </label>
+        <input
+          id="offer-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          className={fieldStyles}
+        />
+      </div>
 
-      <label htmlFor="offer-message">Message</label>
-      <textarea id="offer-message" name="message" />
+      <div>
+        <label htmlFor="offer-message" className={labelStyles}>
+          Message
+        </label>
+        <textarea
+          id="offer-message"
+          name="message"
+          rows={6}
+          className={fieldStyles}
+        />
+      </div>
 
-      <Button type="submit">Send</Button>
-      {/* A link, so nothing is sent and the back button works as expected. */}
-      <Button href={`/collection/${slug}`} variant="secondary">
-        Cancel
-      </Button>
+      <div className="flex gap-4 pt-2">
+        <Button type="submit">Send</Button>
+        {/* A link, so nothing is sent and the back button works as expected. */}
+        <Button href={`/collection/${slug}`} variant="secondary">
+          Cancel
+        </Button>
+      </div>
     </form>
   )
 }
