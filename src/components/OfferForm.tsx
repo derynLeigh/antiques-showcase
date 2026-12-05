@@ -1,8 +1,9 @@
 import { Button } from '@/components/Button'
 
 // The form on a piece's offer page, for making an offer or asking a question.
-// Each field's name is the key its value is sent under.
-export function OfferForm() {
+// Each field's name is the key its value is sent under. The slug is the
+// piece's, for the way back to it.
+export function OfferForm({ slug }: { slug: string }) {
   return (
     <form>
       <label htmlFor="offer-name">Name</label>
