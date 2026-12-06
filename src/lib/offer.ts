@@ -35,9 +35,13 @@ export const nothingSent: OfferFormState = {
 }
 
 // Each field as the visitor typed it, unchecked. A field that was never sent
-// is treated as empty.
+// is treated as empty, and so is a file sent in place of text, which only
+// something other than the form, such as a bot, would send.
 export function offerAsTyped(formData: FormData): Offer {
-  const field = (name: keyof Offer) => String(formData.get(name) ?? '')
+  const field = (name: keyof Offer) => {
+    const value = formData.get(name)
+    return typeof value === 'string' ? value : ''
+  }
   return {
     name: field('name'),
     email: field('email'),
