@@ -170,6 +170,8 @@ test.describe('offer page', () => {
 
   // Sending goes to the server and back, which only a real build does. React
   // clears a form after sending, so this also checks the name typed is kept.
+  // Focus moves to the first field to put right, so a screen reader reads out
+  // its message.
   test('shows what to put right, keeping what was typed', async ({ page }) => {
     const errors = watchForErrors(page)
     await page.goto(`${teaCaddy.path}/offer`)
@@ -183,6 +185,7 @@ test.describe('offer page', () => {
       'Enter an email address like name@example.com',
     )
     await expect(email).toHaveValue('ada@')
+    await expect(email).toBeFocused()
     await expect(
       page.getByRole('textbox', { name: 'Message' }),
     ).toHaveAccessibleDescription('Write your message')
