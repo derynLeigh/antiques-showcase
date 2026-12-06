@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useEffect, useRef } from 'react'
 
 import { Button } from '@/components/Button'
 import { type Offer, nothingSent, type OfferFormState } from '@/lib/offer'
@@ -27,6 +27,9 @@ function ErrorMessage({ id, message }: { id: string; message?: string }) {
   )
 }
 
+// The fields in the order they appear in the form.
+const fieldOrder = ['name', 'email', 'message'] as const
+
 // The form on a piece's offer page, for making an offer or asking a question.
 // Each field's name is the key its value is sent under. The slug is the
 // piece's, for the way back to it, and the action is what sending calls.
@@ -41,10 +44,21 @@ export function OfferForm({
   slug: string
   action: (state: OfferFormState, formData: FormData) => Promise<OfferFormState>
 }) {
-  const [{ values, errors }, formAction, sending] = useActionState(
-    action,
-    nothingSent,
-  )
+  const [state, formAction, sending] = useActionState(action, nothingSent)
+  const { values, errors } = state
+  const form = useRef<HTMLFormElement>(null)
+
+  // After each send that comes back with something to put right, focus moves
+  // to the first such field. A screen reader then reads out the field, that
+  // it's invalid and its message, so the visitor knows it wasn't sent, and
+  // they're already where they need to type. Each send returns a new state,
+  // so this runs again even when the messages are the same.
+  useEffect(() => {
+    const first = fieldOrder.find((name) => state.errors[name])
+    if (!first) return
+    const field = form.current?.elements.namedItem(first)
+    if (field instanceof HTMLElement) field.focus()
+  }, [state])
 
   // React clears a form once its action has run, back to each field's
   // default value, so the default is what the visitor sent: they only have
@@ -66,7 +80,7 @@ export function OfferForm({
   }
 
   return (
-    <form action={formAction} noValidate className="space-y-6">
+    <form ref={form} action={formAction} noValidate className="space-y-6">
       <div>
         <label htmlFor="offer-name" className={labelStyles}>
           Name
