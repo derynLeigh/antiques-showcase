@@ -2,7 +2,9 @@ import { type Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import { Container } from '@/components/Container'
+import { OfferForm } from '@/components/OfferForm'
 import { getAllPieces, getPiece } from '@/lib/pieces'
 
 // An offer page that wasn't built is a 404 straight away, as on the piece
@@ -32,8 +34,7 @@ export async function generateMetadata({
   return { title: `Make an offer: ${piece.title}` }
 }
 
-// Where the piece page's "Make an offer or ask a question" button leads. The
-// form itself comes with BOB-22.
+// Where the piece page's "Make an offer or ask a question" button leads.
 export default async function OfferPage({
   params,
 }: {
@@ -62,6 +63,9 @@ export default async function OfferPage({
             </Link>
           </p>
         </header>
+        <div className="mt-10">
+          <OfferForm slug={piece.slug} action={sendOffer} />
+        </div>
       </div>
     </Container>
   )

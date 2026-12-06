@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OfferPage, {
@@ -69,6 +70,45 @@ describe('OfferPage', () => {
     expect(
       screen.getByRole('link', { name: 'Georgian silver tea caddy' }),
     ).toHaveAttribute('href', '/collection/georgian-tea-caddy')
+  })
+
+  it('has the offer form, with Cancel going back to the piece', async () => {
+    await renderOfferPage('georgian-tea-caddy')
+
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Email' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/collection/georgian-tea-caddy',
+    )
+  })
+
+  // Through the page's real action and checks, so the form is wired to them.
+  it('shows what to put right when the form is sent empty', async () => {
+    const user = userEvent.setup()
+    await renderOfferPage('georgian-tea-caddy')
+
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Name',
+        description: 'Enter your name',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Email',
+        description: 'Enter your email address',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Message',
+        description: 'Write your message',
+      }),
+    ).toBeInTheDocument()
   })
 
   // Already handled: the page can't name a piece it can't find.

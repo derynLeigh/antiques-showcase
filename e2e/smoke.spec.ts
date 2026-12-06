@@ -168,6 +168,44 @@ test.describe('offer page', () => {
     expect(errors).toEqual([])
   })
 
+  // Sending goes to the server and back, which only a real build does. React
+  // clears a form after sending, so this also checks the name typed is kept.
+  // Focus moves to the first field to put right, so a screen reader reads out
+  // its message.
+  test('shows what to put right, keeping what was typed', async ({ page }) => {
+    const errors = watchForErrors(page)
+    await page.goto(`${teaCaddy.path}/offer`)
+
+    await page.getByRole('textbox', { name: 'Name' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Email' }).fill('ada@')
+    await page.getByRole('button', { name: 'Send' }).click()
+
+    const email = page.getByRole('textbox', { name: 'Email' })
+    await expect(email).toHaveAccessibleDescription(
+      'Enter an email address like name@example.com',
+    )
+    await expect(email).toHaveValue('ada@')
+    await expect(email).toBeFocused()
+    await expect(
+      page.getByRole('textbox', { name: 'Message' }),
+    ).toHaveAccessibleDescription('Write your message')
+    const name = page.getByRole('textbox', { name: 'Name' })
+    await expect(name).toHaveValue('Ada')
+    await expect(name).not.toHaveAttribute('aria-invalid')
+    expect(errors).toEqual([])
+  })
+
+  test('has a Cancel link back to the piece', async ({ page }) => {
+    await page.goto(`${teaCaddy.path}/offer`)
+
+    await page.getByRole('link', { name: 'Cancel' }).click()
+
+    await expect(page).toHaveURL(teaCaddy.path)
+    await expect(
+      page.getByRole('heading', { level: 1, name: teaCaddy.title }),
+    ).toBeVisible()
+  })
+
   // Built only for pieces open to offers, so any other is a 404 straight away.
   test("isn't there for a piece not open to offers", async ({ page }) => {
     await page.goto(connie.path)
