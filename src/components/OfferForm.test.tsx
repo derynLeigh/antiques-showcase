@@ -118,6 +118,13 @@ describe('OfferForm', () => {
         expect(field).not.toHaveAccessibleDescription()
       }
     })
+
+    // Focus only moves to tell the visitor something after a send.
+    it('leaves focus where it is', () => {
+      renderOfferForm()
+
+      expect(document.body).toHaveFocus()
+    })
   })
 
   describe('when sent', () => {
@@ -193,6 +200,43 @@ describe('OfferForm', () => {
   })
 
   describe('when the action finds something to put right', () => {
+    // A screen reader then reads out the field, that it's invalid and its
+    // message, so the visitor knows the offer wasn't sent, and they're
+    // already where they need to type.
+    it('moves focus to the first field to put right', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(
+        actionReturning({
+          email: 'Enter your email address',
+          message: 'Write your message',
+        }),
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(
+        await screen.findByRole('textbox', {
+          name: 'Email',
+          description: 'Enter your email address',
+        }),
+      ).toHaveFocus()
+    })
+
+    // The same messages a second time are still news to the visitor.
+    it('moves focus there again each time the form is sent', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(actionReturning({ name: 'Enter your name' }))
+      const name = screen.getByRole('textbox', { name: 'Name' })
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await screen.findByText('Enter your name')
+      await user.click(screen.getByRole('textbox', { name: 'Message' }))
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      await vi.waitFor(() => expect(name).toHaveFocus())
+      expect(name).toHaveAccessibleDescription('Enter your name')
+    })
+
     // The message is the field's description, so a screen reader reads it
     // out with the field's name.
     it("shows each field's message with it, and marks it invalid", async () => {
