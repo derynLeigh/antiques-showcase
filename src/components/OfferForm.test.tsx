@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { OfferForm } from '@/components/OfferForm'
 import { type OfferFormState } from '@/lib/offer'
@@ -19,6 +19,22 @@ function actionReturning(errors: OfferFormState['errors']) {
         errors,
       }) satisfies OfferFormState,
   )
+}
+
+// An action that waits until the test finishes it, to see the form while it's
+// sending. React holds back later actions until a pending one finishes, so
+// it's finished when the test ends, passed or failed, rather than left to hold
+// up the tests after it.
+function actionWaiting() {
+  let finish = () => {}
+  const action = vi.fn(
+    (state: OfferFormState) =>
+      new Promise<OfferFormState>((resolve) => {
+        finish = () => resolve(state)
+      }),
+  )
+  onTestFinished(() => finish())
+  return { action, finish: () => act(async () => finish()) }
 }
 
 function renderOfferForm(action = actionReturning({})) {
@@ -138,6 +154,41 @@ describe('OfferForm', () => {
       await user.click(screen.getByRole('button', { name: 'Send' }))
 
       expect(action).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // React resets the form when the action returns, so anything typed while
+  // waiting would be lost. A second press of Send would send it twice.
+  describe('while sending', () => {
+    it("can't be changed or sent again", async () => {
+      const user = userEvent.setup()
+      const { action } = actionWaiting()
+      renderOfferForm(action)
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      for (const name of ['Name', 'Email', 'Message']) {
+        expect(screen.getByRole('textbox', { name })).toHaveAttribute(
+          'readonly',
+        )
+      }
+      expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled()
+    })
+
+    it('can be changed and sent again once the action returns', async () => {
+      const user = userEvent.setup()
+      const { action, finish } = actionWaiting()
+      renderOfferForm(action)
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await finish()
+
+      for (const name of ['Name', 'Email', 'Message']) {
+        expect(screen.getByRole('textbox', { name })).not.toHaveAttribute(
+          'readonly',
+        )
+      }
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
     })
   })
 
