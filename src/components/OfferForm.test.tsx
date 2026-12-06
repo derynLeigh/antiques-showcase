@@ -28,6 +28,9 @@ function renderOfferForm(action = actionReturning({})) {
 // Each field's name is the key its value is sent under, so the checks and the
 // email can read it. The autocomplete hints let phones and browsers fill in
 // the visitor's name and email address for them.
+//
+// Being marked invalid is checked through aria-invalid, as jest-dom's
+// toBeInvalid also counts any required field that's empty.
 describe('OfferForm', () => {
   it('has a Name field that browsers can fill in', () => {
     renderOfferForm()
@@ -94,7 +97,7 @@ describe('OfferForm', () => {
 
       for (const name of ['Name', 'Email', 'Message']) {
         const field = screen.getByRole('textbox', { name })
-        expect(field).not.toBeInvalid()
+        expect(field).not.toHaveAttribute('aria-invalid')
         expect(field).not.toHaveAccessibleDescription()
       }
     })
@@ -153,13 +156,13 @@ describe('OfferForm', () => {
       await user.click(screen.getByRole('button', { name: 'Send' }))
 
       const name = screen.getByRole('textbox', { name: 'Name' })
-      expect(name).toBeInvalid()
+      expect(name).toHaveAttribute('aria-invalid', 'true')
       expect(name).toHaveAccessibleDescription('Enter your name')
       const email = screen.getByRole('textbox', { name: 'Email' })
-      expect(email).toBeInvalid()
+      expect(email).toHaveAttribute('aria-invalid', 'true')
       expect(email).toHaveAccessibleDescription('Enter your email address')
       const message = screen.getByRole('textbox', { name: 'Message' })
-      expect(message).toBeInvalid()
+      expect(message).toHaveAttribute('aria-invalid', 'true')
       expect(message).toHaveAccessibleDescription('Write your message')
     })
 
@@ -171,7 +174,7 @@ describe('OfferForm', () => {
 
       for (const name of ['Name', 'Message']) {
         const field = screen.getByRole('textbox', { name })
-        expect(field).not.toBeInvalid()
+        expect(field).not.toHaveAttribute('aria-invalid')
         expect(field).not.toHaveAccessibleDescription()
       }
     })

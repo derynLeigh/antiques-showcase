@@ -1,3 +1,7 @@
+'use client'
+
+import { useActionState } from 'react'
+
 import { Button } from '@/components/Button'
 import { type Offer, type OfferCheck } from '@/lib/offer'
 
@@ -17,53 +21,72 @@ export type OfferFormState = {
   errors: Extract<OfferCheck, { ok: false }>['errors']
 }
 
+function ErrorMessage({ id, message }: { id: string; message?: string }) {
+  if (!message) return null
+  return <p id={id}>{message}</p>
+}
+
+const nothingSent: OfferFormState = {
+  values: { name: '', email: '', message: '' },
+  errors: {},
+}
+
 // The form on a piece's offer page, for making an offer or asking a question.
 // Each field's name is the key its value is sent under. The slug is the
 // piece's, for the way back to it, and the action is what sending calls.
+//
+// noValidate turns off the browser's own pop-ups, so every visitor gets the
+// messages the action returns, shown with each field. The fields stay marked
+// required, so screen readers still say so.
 export function OfferForm({
   slug,
+  action,
 }: {
   slug: string
   action: (state: OfferFormState, formData: FormData) => Promise<OfferFormState>
 }) {
+  const [{ values, errors }, formAction] = useActionState(action, nothingSent)
+
+  // React clears a form once its action has run, back to each field's
+  // default value, so the default is what the visitor sent: they only have
+  // to put right what's wrong. A field with a message is marked invalid and
+  // described by it, so a screen reader reads it out with the field's name.
+  function fieldProps(name: keyof OfferFormState['values']) {
+    return {
+      id: `offer-${name}`,
+      name,
+      required: true,
+      defaultValue: values[name],
+      'aria-invalid': errors[name] ? true : undefined,
+      'aria-describedby': errors[name] ? `offer-${name}-error` : undefined,
+      className: fieldStyles,
+    }
+  }
+
   return (
-    <form className="space-y-6">
+    <form action={formAction} noValidate className="space-y-6">
       <div>
         <label htmlFor="offer-name" className={labelStyles}>
           Name
         </label>
-        <input
-          id="offer-name"
-          name="name"
-          type="text"
-          autoComplete="name"
-          className={fieldStyles}
-        />
+        <input type="text" autoComplete="name" {...fieldProps('name')} />
+        <ErrorMessage id="offer-name-error" message={errors.name} />
       </div>
 
       <div>
         <label htmlFor="offer-email" className={labelStyles}>
           Email
         </label>
-        <input
-          id="offer-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          className={fieldStyles}
-        />
+        <input type="email" autoComplete="email" {...fieldProps('email')} />
+        <ErrorMessage id="offer-email-error" message={errors.email} />
       </div>
 
       <div>
         <label htmlFor="offer-message" className={labelStyles}>
           Message
         </label>
-        <textarea
-          id="offer-message"
-          name="message"
-          rows={6}
-          className={fieldStyles}
-        />
+        <textarea rows={6} {...fieldProps('message')} />
+        <ErrorMessage id="offer-message-error" message={errors.message} />
       </div>
 
       <div className="flex gap-4 pt-2">
