@@ -41,7 +41,10 @@ export function OfferForm({
   slug: string
   action: (state: OfferFormState, formData: FormData) => Promise<OfferFormState>
 }) {
-  const [{ values, errors }, formAction] = useActionState(action, nothingSent)
+  const [{ values, errors }, formAction, sending] = useActionState(
+    action,
+    nothingSent,
+  )
 
   // React clears a form once its action has run, back to each field's
   // default value, so the default is what the visitor sent: they only have
@@ -52,6 +55,9 @@ export function OfferForm({
       id: `offer-${name}`,
       name,
       required: true,
+      // React resets the form when the action returns, so anything typed
+      // while it's sending would be lost.
+      readOnly: sending,
       defaultValue: values[name],
       'aria-invalid': errors[name] ? true : undefined,
       'aria-describedby': errors[name] ? `offer-${name}-error` : undefined,
@@ -86,7 +92,10 @@ export function OfferForm({
       </div>
 
       <div className="flex gap-4 pt-2">
-        <Button type="submit">Send</Button>
+        {/* Disabled while sending, so a second press can't send it twice. */}
+        <Button type="submit" disabled={sending}>
+          {sending ? 'Sending…' : 'Send'}
+        </Button>
         {/* A link, so nothing is sent and the back button works as expected. */}
         <Button href={`/collection/${slug}`} variant="secondary">
           Cancel
