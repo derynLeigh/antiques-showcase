@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { OfferForm, type OfferFormState } from '@/components/OfferForm'
+import { OfferForm } from '@/components/OfferForm'
+import { type OfferFormState } from '@/lib/offer'
 
 // Stands in for the server action: it returns what the visitor typed, with
 // the given messages, as the real one does when something needs putting right.

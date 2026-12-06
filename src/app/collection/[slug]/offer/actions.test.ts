@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { sendOffer } from '@/app/collection/[slug]/offer/actions'
-import { type OfferFormState } from '@/components/OfferForm'
-
-const nothingSent: OfferFormState = {
-  values: { name: '', email: '', message: '' },
-  errors: {},
-}
+import { nothingSent } from '@/lib/offer'
 
 function formData(fields: Record<string, string>) {
   const data = new FormData()

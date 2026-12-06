@@ -17,21 +17,38 @@ const offer = z.object({
 
 export type Offer = z.infer<typeof offer>
 
+// One message for each field to put right.
+export type OfferErrors = Partial<Record<keyof Offer, string>>
+
 export type OfferCheck =
   | { ok: true; offer: Offer }
-  | { ok: false; errors: Partial<Record<keyof Offer, string>> }
+  | { ok: false; errors: OfferErrors }
+
+// What the offer form's action returns after a send: what the visitor typed,
+// and a message for each field to put right.
+export type OfferFormState = { values: Offer; errors: OfferErrors }
+
+// The form's state before anything is sent.
+export const nothingSent: OfferFormState = {
+  values: { name: '', email: '', message: '' },
+  errors: {},
+}
+
+// Each field as the visitor typed it, unchecked. A field that was never sent
+// is treated as empty.
+export function offerAsTyped(formData: FormData): Offer {
+  const field = (name: keyof Offer) => String(formData.get(name) ?? '')
+  return {
+    name: field('name'),
+    email: field('email'),
+    message: field('message'),
+  }
+}
 
 // Checks what a visitor sent from the offer form, returning the offer with
 // spaces trimmed, or one message for each field to put right.
 export function checkOffer(formData: FormData): OfferCheck {
-  // A field that was never sent is treated as empty.
-  const field = (name: keyof Offer) => String(formData.get(name) ?? '')
-
-  const result = offer.safeParse({
-    name: field('name'),
-    email: field('email'),
-    message: field('message'),
-  })
+  const result = offer.safeParse(offerAsTyped(formData))
   if (result.success) return { ok: true, offer: result.data }
 
   const { fieldErrors } = z.flattenError(result.error)

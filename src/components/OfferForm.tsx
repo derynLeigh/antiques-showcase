@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 
 import { Button } from '@/components/Button'
-import { type Offer, type OfferCheck } from '@/lib/offer'
+import { type Offer, nothingSent, type OfferFormState } from '@/lib/offer'
 
 const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
 
@@ -15,13 +15,6 @@ const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
 const fieldStyles =
   'mt-2 block w-full appearance-none rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 shadow-md shadow-zinc-800/5 focus:border-teal-700 focus:outline-2 focus:outline-offset-0 focus:outline-teal-700 sm:text-sm dark:bg-zinc-700/15 dark:text-zinc-200 dark:focus:border-teal-400 dark:focus:outline-teal-400 aria-invalid:border-red-700 dark:aria-invalid:border-red-400'
 
-// What the form's action returns after a send: what the visitor typed, and a
-// message for each field to put right.
-export type OfferFormState = {
-  values: Offer
-  errors: Extract<OfferCheck, { ok: false }>['errors']
-}
-
 // Red to match the field's border: red-700 measures 6.42:1 on white, and
 // red-400 6.13:1 on the dark panel. The words say what's wrong, so the colour
 // is never the only clue.
@@ -32,11 +25,6 @@ function ErrorMessage({ id, message }: { id: string; message?: string }) {
       {message}
     </p>
   )
-}
-
-const nothingSent: OfferFormState = {
-  values: { name: '', email: '', message: '' },
-  errors: {},
 }
 
 // The form on a piece's offer page, for making an offer or asking a question.
@@ -59,7 +47,7 @@ export function OfferForm({
   // default value, so the default is what the visitor sent: they only have
   // to put right what's wrong. A field with a message is marked invalid and
   // described by it, so a screen reader reads it out with the field's name.
-  function fieldProps(name: keyof OfferFormState['values']) {
+  function fieldProps(name: keyof Offer) {
     return {
       id: `offer-${name}`,
       name,
