@@ -10,9 +10,10 @@ const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
 // Based on the template's own input style, with two changes so it meets WCAG:
 // the pale border is darkened to zinc-500, so the edge of each box has 3:1
 // contrast in light and dark mode alike, and the faint focus ring is a solid
-// teal outline, so it's clear which field the visitor is typing in.
+// teal outline, so it's clear which field the visitor is typing in. A field
+// with something to put right has a red border, matching its message.
 const fieldStyles =
-  'mt-2 block w-full appearance-none rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 shadow-md shadow-zinc-800/5 focus:border-teal-700 focus:outline-2 focus:outline-offset-0 focus:outline-teal-700 sm:text-sm dark:bg-zinc-700/15 dark:text-zinc-200 dark:focus:border-teal-400 dark:focus:outline-teal-400'
+  'mt-2 block w-full appearance-none rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 shadow-md shadow-zinc-800/5 focus:border-teal-700 focus:outline-2 focus:outline-offset-0 focus:outline-teal-700 sm:text-sm dark:bg-zinc-700/15 dark:text-zinc-200 dark:focus:border-teal-400 dark:focus:outline-teal-400 aria-invalid:border-red-700 dark:aria-invalid:border-red-400'
 
 // What the form's action returns after a send: what the visitor typed, and a
 // message for each field to put right.
@@ -21,9 +22,16 @@ export type OfferFormState = {
   errors: Extract<OfferCheck, { ok: false }>['errors']
 }
 
+// Red to match the field's border: red-700 measures 6.42:1 on white, and
+// red-400 6.13:1 on the dark panel. The words say what's wrong, so the colour
+// is never the only clue.
 function ErrorMessage({ id, message }: { id: string; message?: string }) {
   if (!message) return null
-  return <p id={id}>{message}</p>
+  return (
+    <p id={id} className="mt-2 text-sm text-red-700 dark:text-red-400">
+      {message}
+    </p>
+  )
 }
 
 const nothingSent: OfferFormState = {
