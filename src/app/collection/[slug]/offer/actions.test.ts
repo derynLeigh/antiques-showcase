@@ -43,5 +43,20 @@ describe('sendOffer', () => {
         },
       })
     })
+
+    // So the form doesn't show "[object File]" in the fields.
+    it('returns empty values for files sent instead of text', async () => {
+      const data = formData({ email: 'ada@example.com' })
+      data.append('name', new File([], 'name.txt'))
+      data.append('message', new File([], 'message.txt'))
+
+      const state = await sendOffer(nothingSent, data)
+
+      expect(state.values).toEqual({
+        name: '',
+        email: 'ada@example.com',
+        message: '',
+      })
+    })
   })
 })

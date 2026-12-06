@@ -113,4 +113,20 @@ describe('checkOffer', () => {
       })
     })
   })
+
+  // Form data can hold files as well as text, and String() would turn a file
+  // into "[object File]", which looks filled in. Our form only sends text, so
+  // a file comes from something else, such as a bot.
+  describe('when files are sent instead of text', () => {
+    it('treats them as missing', () => {
+      const data = formData({ email: 'ada@example.com' })
+      data.append('name', new File([], 'name.txt'))
+      data.append('message', new File([], 'message.txt'))
+
+      expect(checkOffer(data)).toEqual({
+        ok: false,
+        errors: { name: 'Enter your name', message: 'Write your message' },
+      })
+    })
+  })
 })
