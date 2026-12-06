@@ -1,4 +1,5 @@
 import { Button } from '@/components/Button'
+import { type Offer, type OfferCheck } from '@/lib/offer'
 
 const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
 
@@ -9,10 +10,22 @@ const labelStyles = 'block text-sm font-medium text-zinc-900 dark:text-zinc-100'
 const fieldStyles =
   'mt-2 block w-full appearance-none rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 shadow-md shadow-zinc-800/5 focus:border-teal-700 focus:outline-2 focus:outline-offset-0 focus:outline-teal-700 sm:text-sm dark:bg-zinc-700/15 dark:text-zinc-200 dark:focus:border-teal-400 dark:focus:outline-teal-400'
 
+// What the form's action returns after a send: what the visitor typed, and a
+// message for each field to put right.
+export type OfferFormState = {
+  values: Offer
+  errors: Extract<OfferCheck, { ok: false }>['errors']
+}
+
 // The form on a piece's offer page, for making an offer or asking a question.
 // Each field's name is the key its value is sent under. The slug is the
-// piece's, for the way back to it.
-export function OfferForm({ slug }: { slug: string }) {
+// piece's, for the way back to it, and the action is what sending calls.
+export function OfferForm({
+  slug,
+}: {
+  slug: string
+  action: (state: OfferFormState, formData: FormData) => Promise<OfferFormState>
+}) {
   return (
     <form className="space-y-6">
       <div>

@@ -1,14 +1,36 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
-import { OfferForm } from '@/components/OfferForm'
+import { OfferForm, type OfferFormState } from '@/components/OfferForm'
+
+// Stands in for the server action: it returns what the visitor typed, with
+// the given messages, as the real one does when something needs putting right.
+function actionReturning(errors: OfferFormState['errors']) {
+  return vi.fn(
+    async (_state: OfferFormState, formData: FormData) =>
+      ({
+        values: {
+          name: String(formData.get('name')),
+          email: String(formData.get('email')),
+          message: String(formData.get('message')),
+        },
+        errors,
+      }) satisfies OfferFormState,
+  )
+}
+
+function renderOfferForm(action = actionReturning({})) {
+  render(<OfferForm slug="georgian-tea-caddy" action={action} />)
+  return action
+}
 
 // Each field's name is the key its value is sent under, so the checks and the
 // email can read it. The autocomplete hints let phones and browsers fill in
 // the visitor's name and email address for them.
 describe('OfferForm', () => {
   it('has a Name field that browsers can fill in', () => {
-    render(<OfferForm slug="georgian-tea-caddy" />)
+    renderOfferForm()
 
     const field = screen.getByRole('textbox', { name: 'Name' })
 
@@ -18,7 +40,7 @@ describe('OfferForm', () => {
 
   // type="email" gives phones a keyboard with @ on it.
   it('has an Email field that browsers can fill in', () => {
-    render(<OfferForm slug="georgian-tea-caddy" />)
+    renderOfferForm()
 
     const field = screen.getByRole('textbox', { name: 'Email' })
 
@@ -29,7 +51,7 @@ describe('OfferForm', () => {
 
   // A multi-line box, as an offer or question may run to a few sentences.
   it('has a multi-line Message field', () => {
-    render(<OfferForm slug="georgian-tea-caddy" />)
+    renderOfferForm()
 
     const field = screen.getByRole('textbox', { name: 'Message' })
 
@@ -38,7 +60,7 @@ describe('OfferForm', () => {
   })
 
   it('has a Send button that submits the form', () => {
-    render(<OfferForm slug="georgian-tea-caddy" />)
+    renderOfferForm()
 
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute(
       'type',
@@ -49,11 +71,134 @@ describe('OfferForm', () => {
   // A link rather than a button: nothing is sent, and the browser's back
   // button still works as the visitor expects.
   it('has a Cancel link back to the piece', () => {
-    render(<OfferForm slug="georgian-tea-caddy" />)
+    renderOfferForm()
 
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
       '/collection/georgian-tea-caddy',
     )
+  })
+
+  // Screen readers announce each field as required before anything is sent.
+  it('marks every field as required', () => {
+    renderOfferForm()
+
+    for (const name of ['Name', 'Email', 'Message']) {
+      expect(screen.getByRole('textbox', { name })).toBeRequired()
+    }
+  })
+
+  describe('before anything is sent', () => {
+    it('marks no field as needing putting right', () => {
+      renderOfferForm()
+
+      for (const name of ['Name', 'Email', 'Message']) {
+        const field = screen.getByRole('textbox', { name })
+        expect(field).not.toBeInvalid()
+        expect(field).not.toHaveAccessibleDescription()
+      }
+    })
+  })
+
+  describe('when sent', () => {
+    it('passes what the visitor typed to the action', async () => {
+      const user = userEvent.setup()
+      const action = renderOfferForm()
+
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+      await user.type(
+        screen.getByRole('textbox', { name: 'Email' }),
+        'ada@example.com',
+      )
+      await user.type(
+        screen.getByRole('textbox', { name: 'Message' }),
+        'Would you take £400?',
+      )
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(action).toHaveBeenCalledTimes(1)
+      const formData = action.mock.calls[0][1]
+      expect(Object.fromEntries(formData)).toEqual({
+        name: 'Ada',
+        email: 'ada@example.com',
+        message: 'Would you take £400?',
+      })
+    })
+
+    // The form's own messages, not the browser's pop-ups, which differ from
+    // browser to browser and aren't always read out.
+    it("is sent with empty fields, rather than stopped by the browser's checks", async () => {
+      const user = userEvent.setup()
+      const action = renderOfferForm()
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(action).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('when the action finds something to put right', () => {
+    // The message is the field's description, so a screen reader reads it
+    // out with the field's name.
+    it("shows each field's message with it, and marks it invalid", async () => {
+      const user = userEvent.setup()
+      renderOfferForm(
+        actionReturning({
+          name: 'Enter your name',
+          email: 'Enter your email address',
+          message: 'Write your message',
+        }),
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      const name = screen.getByRole('textbox', { name: 'Name' })
+      expect(name).toBeInvalid()
+      expect(name).toHaveAccessibleDescription('Enter your name')
+      const email = screen.getByRole('textbox', { name: 'Email' })
+      expect(email).toBeInvalid()
+      expect(email).toHaveAccessibleDescription('Enter your email address')
+      const message = screen.getByRole('textbox', { name: 'Message' })
+      expect(message).toBeInvalid()
+      expect(message).toHaveAccessibleDescription('Write your message')
+    })
+
+    it('leaves the fields without a message as they were', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(actionReturning({ email: 'Enter your email address' }))
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      for (const name of ['Name', 'Message']) {
+        const field = screen.getByRole('textbox', { name })
+        expect(field).not.toBeInvalid()
+        expect(field).not.toHaveAccessibleDescription()
+      }
+    })
+
+    // So the visitor only has to put right what's wrong.
+    it('keeps what the visitor typed', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(
+        actionReturning({
+          email: 'Enter an email address like name@example.com',
+        }),
+      )
+
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+      await user.type(screen.getByRole('textbox', { name: 'Email' }), 'ada@')
+      await user.type(
+        screen.getByRole('textbox', { name: 'Message' }),
+        'Would you take £400?',
+      )
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      await screen.findByText('Enter an email address like name@example.com')
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Ada')
+      expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('ada@')
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
+        'Would you take £400?',
+      )
+    })
   })
 })
