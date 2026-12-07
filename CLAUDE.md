@@ -8,7 +8,7 @@ The person who owns and writes about the collection is **the curator**. Use no p
 
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, clsx, zod.
 - Pieces are MDX folders in `src/content/pieces/<slug>/`. Copy `_template` for a new one. `src/lib/piece.ts` defines and checks each piece's fields, and a piece with problems stops the build.
-- Hosted on Vercel at https://antiques-showcase.vercel.app/. Launch is planned for early January 2027.
+- Hosted on Vercel at <https://antiques-showcase.vercel.app/>. Launch is planned for early January 2027.
 - Jira: the BOB project at deryn.atlassian.net. Confluence: the SD space, which holds the curator's write-ups of pieces.
 
 ## How we work: strict TDD
@@ -59,7 +59,12 @@ When the check finds a gap in the tests, offer a `Test:` commit to fill it.
 ## Accessibility
 
 - Text needs 4.5:1 contrast, and the edges of form fields and focus outlines need 3:1, in both light and dark mode. Measure, and give the figures in comments and PRs.
-- `e2e/contrast.ts` measures contrast in a real browser, against whatever is actually painted behind the element.
+- `e2e/contrast.ts` measures a text colour's contrast in a real browser, against the background colours painted behind the element, including ones that aren't its parents. Know its limits:
+  - It samples only at the element's middle.
+  - It leaves out images, blur, and anything set to ignore the pointer, so it can't check text over a photo.
+  - It measures text colour only, not borders or focus outlines.
+
+  For anything it can't measure, work out the contrast from Tailwind's colour values, as was done for the offer form's borders and outline.
 
 ## Writing for others
 
