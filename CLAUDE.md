@@ -18,7 +18,7 @@ The person who owns and writes about the collection is **the curator**. Use no p
   - **Red:** the failing test, plus just enough stub for it to fail on its assertion, not on a missing import or a type error. Confirm it fails for the right reason.
   - **Green:** the least code that passes. Then mutation-check the new lines (break each one and confirm a test fails), and remove anything no test needs.
   - **Refactor:** behaviour unchanged, tests unchanged.
-- **Commit prefixes:** `Red:`, `Green:`, `Refactor:`, `Style:` (styling with no behaviour change), `Setup:` (tooling and dependencies), `Docs:`, `Test:` (tests for behaviour that's already there). Fixes from PR review add `Review:` in front, for example `Review: Red: …`.
+- **Commit prefixes:** `Red:`, `Green:`, `Refactor:`, `Style:` (styling with no behaviour change), `Setup:` (tooling and dependencies), `Docs:`, `Test:` (tests for behaviour that's already there), `Content:` (adding or changing a piece: its fields, photos, story or sources, with no code change). Fixes from PR review add `Review:` in front, for example `Review: Red: …`.
 - **In suggested commit messages, use `*` instead of `"`.**
 - **Plan before starting a ticket:** read it in Jira, then propose numbered steps, each a red/green pair. The user creates the branch, named like `BOB-22-offer-form`, and says when it's ready.
 
