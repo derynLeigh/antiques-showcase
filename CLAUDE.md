@@ -64,7 +64,7 @@ When the check finds a gap in the tests, offer a `Test:` commit to fill it.
   - It leaves out images, blur, and anything set to ignore the pointer, so it can't check text over a photo.
   - It measures text colour only, not borders or focus outlines.
 
-  For anything it can't measure, work out the contrast from Tailwind's colour values, as was done for the offer form's borders and outline.
+  Where the background is a known, solid colour, as with borders and focus outlines, work out the contrast from Tailwind's colour values, as was done for the offer form. Colour values can't tell you the contrast of text over a photo or blur, so don't certify it that way: give that text a solid background of its own and measure against that.
 
 ## Writing for others
 
