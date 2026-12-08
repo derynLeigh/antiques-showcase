@@ -127,9 +127,10 @@ describe('PhotoRow', () => {
   })
 
   // Every photo in the row is the same height, so each is as wide as its
-  // shape makes it at that height: 20rem on a phone or tablet, 28rem from
-  // 1024px up. sizes tells the browser that width before the photo loads, so
-  // it downloads a copy no larger than it needs.
+  // shape makes it at that height: 16rem on a phone, so the next photo peeks
+  // in beside it, 20rem from 640px and 28rem from 1024px. sizes tells the
+  // browser that width before the photo loads, so it downloads a copy no
+  // larger than it needs.
   it("gives each photo its width at the row's height, from its shape", () => {
     const landscapeAndPortrait: Piece['images'] = [
       {
@@ -150,7 +151,7 @@ describe('PhotoRow', () => {
       }),
     ).toHaveAttribute(
       'sizes',
-      '(min-width: 1024px) calc(28rem * 400 / 300), calc(20rem * 400 / 300)',
+      '(min-width: 1024px) calc(28rem * 400 / 300), (min-width: 640px) calc(20rem * 400 / 300), calc(16rem * 400 / 300)',
     )
     expect(
       screen.getByRole('img', {
@@ -158,7 +159,7 @@ describe('PhotoRow', () => {
       }),
     ).toHaveAttribute(
       'sizes',
-      '(min-width: 1024px) calc(28rem * 300 / 400), calc(20rem * 300 / 400)',
+      '(min-width: 1024px) calc(28rem * 300 / 400), (min-width: 640px) calc(20rem * 300 / 400), calc(16rem * 300 / 400)',
     )
   })
 
