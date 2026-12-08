@@ -97,17 +97,28 @@ function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
 }
 
 describe('PhotoRow', () => {
-  // The row scrolls sideways. Keyboard users need to reach it to scroll it
-  // with the arrow keys, and screen readers announce it by its name. The
-  // photos become buttons, each its own Tab stop, in BOB-57.
-  it('is a named area, Photos, that Tab reaches', async () => {
+  // Screen readers announce the row by its name.
+  it('is a named area, Photos', () => {
+    render(<PhotoRow photos={photos} />)
+
+    expect(screen.getByRole('region', { name: 'Photos' })).toBeInTheDocument()
+  })
+
+  // Each photo opens an enlarged view, so each is a button, named by what the
+  // photo shows. Tab moves from photo to photo, and a focused photo scrolls
+  // into view, so keyboard users move along the row that way.
+  it('makes each photo a button, named by its alt text, that Tab moves through', async () => {
     const user = userEvent.setup()
     render(<PhotoRow photos={photos} />)
 
     await user.tab()
+    const first = document.activeElement
+    await user.tab()
 
-    expect(document.activeElement).toHaveRole('region')
-    expect(document.activeElement).toHaveAccessibleName('Photos')
+    expect(first).toHaveRole('button')
+    expect(first).toHaveAccessibleName(photos[0].alt)
+    expect(document.activeElement).toHaveRole('button')
+    expect(document.activeElement).toHaveAccessibleName(photos[1].alt)
   })
 
   // The first photo is the main one, the first thing a visitor sees, so it

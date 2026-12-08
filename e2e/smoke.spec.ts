@@ -230,18 +230,22 @@ test.describe('photo row', () => {
     })
   })
 
-  // Keyboard users scroll the row with the arrow keys once Tab reaches it.
-  test('is reached with Tab', async ({ page }) => {
+  // Each photo is a button, so Tab reaches the first photo in the row.
+  test('lets Tab reach its first photo', async ({ page }) => {
     await page.goto(connie.path)
-    const row = page.getByRole('region', { name: 'Photos' })
+    const firstPhoto = page.getByRole('button', { name: connie.photos[0] })
 
     for (let presses = 0; presses < 20; presses++) {
       await page.keyboard.press('Tab')
-      if (await row.evaluate((element) => element === document.activeElement))
+      if (
+        await firstPhoto.evaluate(
+          (element) => element === document.activeElement,
+        )
+      )
         break
     }
 
-    await expect(row).toBeFocused()
+    await expect(firstPhoto).toBeFocused()
   })
 
   // The buttons are in the page as built, before the browser has measured
