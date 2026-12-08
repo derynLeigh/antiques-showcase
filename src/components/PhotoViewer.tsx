@@ -52,9 +52,16 @@ export function PhotoViewer({
           {/* Clicking anywhere outside the panel closes the view. */}
           {photo && index !== undefined && (
             <DialogPanel className="flex flex-col items-center gap-3">
-              {/* The place, zinc-300: 10.8:1 and 13.3:1. */}
+              {/* The place, zinc-300: 10.8:1 and 13.3:1. Moving to another
+                photo leaves focus on its button, and screen readers don't
+                reliably read out a dialog's changed name, so the place is read
+                out whole when it changes. */}
               <div className="flex w-full items-center justify-between gap-4">
-                <DialogTitle className="text-sm text-zinc-300">
+                <DialogTitle
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className="text-sm text-zinc-300"
+                >
                   <span className="sr-only">Photo</span> {index + 1} of{' '}
                   {photos.length}
                 </DialogTitle>
