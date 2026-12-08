@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -97,17 +97,28 @@ function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
 }
 
 describe('PhotoRow', () => {
-  // The row scrolls sideways. Keyboard users need to reach it to scroll it
-  // with the arrow keys, and screen readers announce it by its name. The
-  // photos become buttons, each its own Tab stop, in BOB-57.
-  it('is a named area, Photos, that Tab reaches', async () => {
+  // Screen readers announce the row by its name.
+  it('is a named area, Photos', () => {
+    render(<PhotoRow photos={photos} />)
+
+    expect(screen.getByRole('region', { name: 'Photos' })).toBeInTheDocument()
+  })
+
+  // Each photo opens an enlarged view, so each is a button, named by what the
+  // photo shows. Tab moves from photo to photo, and a focused photo scrolls
+  // into view, so keyboard users move along the row that way.
+  it('makes each photo a button, named by its alt text, that Tab moves through', async () => {
     const user = userEvent.setup()
     render(<PhotoRow photos={photos} />)
 
     await user.tab()
+    const first = document.activeElement
+    await user.tab()
 
-    expect(document.activeElement).toHaveRole('region')
-    expect(document.activeElement).toHaveAccessibleName('Photos')
+    expect(first).toHaveRole('button')
+    expect(first).toHaveAccessibleName(photos[0].alt)
+    expect(document.activeElement).toHaveRole('button')
+    expect(document.activeElement).toHaveAccessibleName(photos[1].alt)
   })
 
   // The first photo is the main one, the first thing a visitor sees, so it
@@ -338,6 +349,117 @@ describe('PhotoRow', () => {
       resizeRowTo(450)
 
       expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+  })
+
+  // Only the edge of the next photo peeks in, and a browser doesn't scroll a
+  // row to show the rest of a photo that Tab reaches. So the photo asks to be
+  // brought fully into view, moving the row no further than it must and the
+  // page not at all. jsdom has no scrollIntoView, so vitest.setup.ts adds one
+  // that does nothing, and a spy records which element asked, and how.
+  it('brings a photo fully into view when Tab reaches it', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    onTestFinished(() => scrollIntoView.mockRestore())
+    render(<PhotoRow photos={photos} />)
+    await user.tab()
+
+    await user.tab()
+
+    expect(scrollIntoView).toHaveBeenLastCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+      screen.getByRole('button', { name: photos[1].alt }),
+    )
+  })
+
+  // A large copy of a photo is only downloaded once it's opened, so the
+  // piece page stays light. Until then, the only images are the row's own
+  // copies, one for each photo. Hidden images count too: a browser downloads
+  // an image even when it's hidden.
+  it('has only the row’s copy of each photo until one is opened', () => {
+    render(<PhotoRow photos={photos} />)
+
+    expect(screen.getAllByRole('img', { hidden: true })).toHaveLength(
+      photos.length,
+    )
+  })
+
+  // Pressing a photo opens it large, in a dialog over the page. The row's own
+  // copy of the photo is still there behind it, so the test looks inside the
+  // dialog.
+  describe('when a photo is pressed', () => {
+    it('opens a dialog showing that photo', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+
+      await user.click(screen.getByRole('button', { name: photos[1].alt }))
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[1].alt,
+        }),
+      ).toBeInTheDocument()
+    })
+
+    // The row shows whichever photo the enlarged view asks for.
+    it('moves on to the next photo with Next photo', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      await user.click(screen.getByRole('button', { name: photos[0].alt }))
+
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[1].alt,
+        }),
+      ).toBeInTheDocument()
+    })
+
+    // Closing puts a keyboard user back where they were in the row, on the
+    // photo that opened the enlarged view, even after moving to another
+    // photo inside it.
+    it('closes with Close, returning focus to the photo that opened it', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      const opener = screen.getByRole('button', { name: photos[1].alt })
+      await user.click(opener)
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+    })
+
+    it('closes with Esc, returning focus to the photo that opened it', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      const opener = screen.getByRole('button', { name: photos[1].alt })
+      await user.click(opener)
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+    })
+
+    // A keyboard user presses Enter on the photo Tab has reached.
+    it('opens it with Enter too', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      await user.tab()
+
+      await user.keyboard('{Enter}')
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[0].alt,
+        }),
+      ).toBeInTheDocument()
     })
   })
 

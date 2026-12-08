@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 
+import { PhotoViewer } from '@/components/PhotoViewer'
 import type { Piece } from '@/lib/piece'
 
 // A piece's photos, in the curator's order. The first is the main photo,
@@ -20,6 +21,8 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   // to scroll to. Taken to be so until the row is measured, as it is on most
   // screens.
   const [overflows, setOverflows] = useState(true)
+  // Which photo is open in the enlarged view, if any.
+  const [opened, setOpened] = useState<number>()
 
   // Measured when the row first appears, then again whenever it changes size,
   // as when a phone is turned sideways.
@@ -60,33 +63,50 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
 
   return (
     <div>
-      {/* A section with a name is a region landmark. tabIndex lets keyboard
-          users reach it to scroll it with the arrow keys. The row scrolls
-          sideways, stopping with a photo's left edge at its start, and
-          glides rather than jumps unless the visitor has asked for less
+      {/* A section with a name is a region landmark. Each photo is a
+          button, so keyboard users move along the row with Tab. The row
+          scrolls sideways, stopping with a photo's left edge at its start,
+          and glides rather than jumps unless the visitor has asked for less
           motion. A swipe past either end doesn't carry on into the browser's
-          back or forward gesture. The focus outline, teal-700 on white and
-          teal-400 on zinc-900, has 5.4:1 and 9.5:1 contrast. */}
+          back or forward gesture. The row scrolls, so it would clip anything
+          drawn outside it: 4px of padding, taken back by a negative margin,
+          leaves room for the photos' focus outlines. Those, teal-700 on white
+          and teal-400 on zinc-900, have 5.4:1 and 9.5:1 contrast. */}
       <section
         ref={row}
         aria-label="Photos"
-        tabIndex={0}
         onScroll={updateEnds}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain rounded-2xl outline-offset-4 focus-visible:outline-2 focus-visible:outline-teal-700 motion-safe:scroll-smooth dark:focus-visible:outline-teal-400"
+        className="-m-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto overscroll-x-contain p-1 motion-safe:scroll-smooth"
       >
         {photos.map((photo, index) => (
           <figure
             key={photo.src.src}
             className="flex shrink-0 snap-start flex-col"
           >
-            <Image
-              src={photo.src}
-              alt={photo.alt}
-              sizes={`(min-width: 1024px) calc(28rem * ${photo.src.width} / ${photo.src.height}), (min-width: 640px) calc(20rem * ${photo.src.width} / ${photo.src.height}), calc(16rem * ${photo.src.width} / ${photo.src.height})`}
-              loading={index === 0 ? 'eager' : 'lazy'}
-              fetchPriority={index === 0 ? 'high' : 'auto'}
-              className="h-64 w-auto max-w-none rounded-2xl bg-zinc-100 sm:h-80 lg:h-112 dark:bg-zinc-800"
-            />
+            <button
+              type="button"
+              onClick={() => setOpened(index)}
+              // Only the edge of the next photo peeks in, and a browser
+              // doesn't scroll the row to show the rest of a photo Tab
+              // reaches. This moves the row no further than it must, and the
+              // page not at all.
+              onFocus={(event) =>
+                event.currentTarget.scrollIntoView({
+                  block: 'nearest',
+                  inline: 'nearest',
+                })
+              }
+              className="cursor-zoom-in rounded-2xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-400"
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                sizes={`(min-width: 1024px) calc(28rem * ${photo.src.width} / ${photo.src.height}), (min-width: 640px) calc(20rem * ${photo.src.width} / ${photo.src.height}), calc(16rem * ${photo.src.width} / ${photo.src.height})`}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                fetchPriority={index === 0 ? 'high' : 'auto'}
+                className="h-64 w-auto max-w-none rounded-2xl bg-zinc-100 sm:h-80 lg:h-112 dark:bg-zinc-800"
+              />
+            </button>
             {/* Left out when there's no caption, rather than left empty. w-0
                 with min-w-full wraps it to the photo's width, rather than
                 letting a long caption widen the photo's place in the row. */}
@@ -125,6 +145,12 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </button>
         </div>
       )}
+      <PhotoViewer
+        photos={photos}
+        index={opened}
+        onShow={setOpened}
+        onClose={() => setOpened(undefined)}
+      />
     </div>
   )
 }
