@@ -19,9 +19,15 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   // screens.
   const [overflows, setOverflows] = useState(true)
 
+  // Measured when the row first appears, then again whenever it changes size,
+  // as when a phone is turned sideways.
   useEffect(() => {
     const element = row.current
-    if (element) setOverflows(element.scrollWidth > element.clientWidth)
+    if (!element) return
+    const measure = () =>
+      setOverflows(element.scrollWidth > element.clientWidth)
+    measure()
+    new ResizeObserver(measure).observe(element)
   }, [])
 
   // A whole visible width at a time: 1 for on, -1 for back.
