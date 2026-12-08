@@ -1,4 +1,7 @@
+'use client'
+
 import Image from 'next/image'
+import { useRef } from 'react'
 
 import type { Piece } from '@/lib/piece'
 
@@ -8,11 +11,24 @@ import type { Piece } from '@/lib/piece'
 // sizes matches the article's width (max-w-2xl, 42rem), so a phone downloads a
 // phone-sized copy.
 export function PhotoRow({ photos }: { photos: Piece['images'] }) {
+  const row = useRef<HTMLElement>(null)
+
+  // A whole visible width at a time: 1 for on, -1 for back.
+  function scrollRow(direction: 1 | -1) {
+    const element = row.current
+    if (element) element.scrollBy({ left: direction * element.clientWidth })
+  }
+
   return (
     <div>
       {/* A section with a name is a region landmark. tabIndex lets keyboard
           users reach it to scroll it with the arrow keys. */}
-      <section aria-label="Photos" tabIndex={0} className="mt-8 space-y-8">
+      <section
+        ref={row}
+        aria-label="Photos"
+        tabIndex={0}
+        className="mt-8 space-y-8"
+      >
         {photos.map((photo, index) => (
           <figure key={photo.src.src}>
             <Image
@@ -32,8 +48,12 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </figure>
         ))}
       </section>
-      <button type="button">Previous photos</button>
-      <button type="button">Next photos</button>
+      <button type="button" onClick={() => scrollRow(-1)}>
+        Previous photos
+      </button>
+      <button type="button" onClick={() => scrollRow(1)}>
+        Next photos
+      </button>
     </div>
   )
 }
