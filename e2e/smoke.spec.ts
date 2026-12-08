@@ -167,6 +167,12 @@ test.describe('piece page', () => {
   })
 })
 
+// Safari's Tab moves only between links and form fields, skipping buttons,
+// unless its Press Tab to highlight each item setting is on. That's true of
+// every button on every site, so the Tab tests run in Chrome only.
+const safariTabSkipsButtons =
+  "Safari's Tab skips buttons unless the visitor turns that on"
+
 // The row scrolls sideways inside the page, which only a real browser lays
 // out and scrolls.
 test.describe('photo row', () => {
@@ -231,7 +237,8 @@ test.describe('photo row', () => {
   })
 
   // Each photo is a button, so Tab reaches the first photo in the row.
-  test('lets Tab reach its first photo', async ({ page }) => {
+  test('lets Tab reach its first photo', async ({ page, isMobile }) => {
+    test.skip(isMobile, safariTabSkipsButtons)
     await page.goto(connie.path)
     const firstPhoto = page.getByRole('button', { name: connie.photos[0] })
 
@@ -288,6 +295,147 @@ test.describe('photo row', () => {
 
         expect(await contrastWithBackground(title)).toBeGreaterThanOrEqual(4.5)
         expect(await contrastWithBackground(made)).toBeGreaterThanOrEqual(4.5)
+      })
+    })
+  }
+})
+
+// Pressing a photo in the row opens it large in a dialog, built on Headless
+// UI's Dialog. Focus, scroll locking and clicks outside only happen in a real
+// browser.
+test.describe('enlarged view', () => {
+  // The dialog's own box has no size, since everything in it is fixed in
+  // place, so Playwright counts it as hidden. What a visitor sees is its
+  // photo, so that's what's checked.
+  async function expectShowing(page: Page, place: string, photo: string) {
+    await expect(
+      page
+        .getByRole('dialog', { name: place })
+        .getByRole('img', { name: photo }),
+    ).toBeVisible()
+  }
+
+  // Waits for React, then opens a photo in the row by clicking it.
+  async function openPhoto(page: Page, name: string) {
+    await page.goto(connie.path)
+    await waitForReact(page.getByRole('region', { name: 'Photos' }))
+    const photo = page.getByRole('button', { name })
+    await photo.click()
+    return photo
+  }
+
+  test('opens a photo, moves on with Next photo and closes with Close', async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page)
+
+    const opener = await openPhoto(page, connie.photos[1])
+
+    await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+    const large = page.getByRole('dialog').getByRole('img')
+    await expect
+      .poll(() => large.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Next photo' }).click()
+    await expectShowing(page, 'Photo 3 of 3', connie.photos[2])
+    await expect(
+      page.getByRole('button', { name: 'Next photo' }),
+    ).toBeDisabled()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(opener).toBeFocused()
+    expect(errors).toEqual([])
+  })
+
+  // The keyboard route: Tab to a photo, Enter to open it, the arrow keys to
+  // move, Esc to close.
+  test('opens with Enter, moves with the arrow keys and closes with Esc', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, safariTabSkipsButtons)
+    await page.goto(connie.path)
+    const first = page.getByRole('button', { name: connie.photos[0] })
+    await waitForReact(first)
+    for (let presses = 0; presses < 20; presses++) {
+      await page.keyboard.press('Tab')
+      if (await first.evaluate((element) => element === document.activeElement))
+        break
+    }
+
+    await page.keyboard.press('Enter')
+    await expectShowing(page, 'Photo 1 of 3', connie.photos[0])
+    await page.keyboard.press('ArrowRight')
+    await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+    await page.keyboard.press('ArrowLeft')
+    await expectShowing(page, 'Photo 1 of 3', connie.photos[0])
+    await page.keyboard.press('Escape')
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(first).toBeFocused()
+  })
+
+  // The corner of the screen is on the dimmed page, outside the photo.
+  test('closes with a click on the dimmed page outside the photo', async ({
+    page,
+  }) => {
+    await openPhoto(page, connie.photos[0])
+    await expectShowing(page, 'Photo 1 of 3', connie.photos[0])
+
+    await page.mouse.click(5, 5)
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  // Tab cycles through the dialog's buttons without reaching the page behind.
+  test('keeps focus inside while it is open', async ({ page, isMobile }) => {
+    test.skip(isMobile, safariTabSkipsButtons)
+    await openPhoto(page, connie.photos[1])
+    await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+    const dialog = page.getByRole('dialog')
+
+    for (let presses = 0; presses < 6; presses++) {
+      await page.keyboard.press('Tab')
+      expect(
+        await dialog.evaluate((element) =>
+          element.contains(document.activeElement),
+        ),
+      ).toBe(true)
+    }
+  })
+
+  test("doesn't let the page behind scroll", async ({ page, isMobile }) => {
+    test.skip(isMobile, 'A phone has no mouse wheel')
+    await openPhoto(page, connie.photos[0])
+    await expectShowing(page, 'Photo 1 of 3', connie.photos[0])
+
+    await page.mouse.move(5, 5)
+    await page.mouse.wheel(0, 400)
+
+    // Long enough for a scroll to have happened, if it was going to.
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  // The place, and the buttons' text, sit on the dimmed page.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+      test.use({ colorScheme })
+
+      test('its place and buttons have enough contrast to read', async ({
+        page,
+      }) => {
+        await openPhoto(page, connie.photos[1])
+        await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+        const dialog = page.getByRole('dialog')
+
+        for (const text of [
+          dialog.getByText('of 3'),
+          dialog.getByRole('button', { name: 'Close' }),
+          dialog.getByRole('button', { name: 'Next photo' }),
+        ]) {
+          expect(await contrastWithBackground(text)).toBeGreaterThanOrEqual(4.5)
+        }
       })
     })
   }
