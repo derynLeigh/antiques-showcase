@@ -417,6 +417,29 @@ test.describe('enlarged view', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 
+  // On a phone on its side, the photo at three-quarters of the screen's
+  // height, with its place and Close above and the buttons below, is taller
+  // than the screen. The page behind is locked, so the view itself must
+  // scroll for the buttons to be seen whole. (Playwright would click a button
+  // with only a sliver on screen, so the test checks it fits.) Connie's tail
+  // photo is 1200 by 800 so that it shows at full size; the other fixture
+  // photos are too small to fill the screen.
+  test.describe('on a phone on its side', () => {
+    test.use({ viewport: { width: 844, height: 390 } })
+
+    test('lets the buttons below the photo be scrolled fully into view', async ({
+      page,
+    }) => {
+      await openPhoto(page, connie.photos[1])
+      await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+      const next = page.getByRole('button', { name: 'Next photo' })
+
+      await next.scrollIntoViewIfNeeded()
+
+      await expect(next).toBeInViewport({ ratio: 1 })
+    })
+  })
+
   // The place, and the buttons' text, sit on the dimmed page.
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
