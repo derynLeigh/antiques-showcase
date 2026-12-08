@@ -64,24 +64,30 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   return (
     <div>
       {/* A section with a name is a region landmark. Each photo is a
-          button, so keyboard users move along the row with Tab. The row scrolls
-          sideways, stopping with a photo's left edge at its start, and
-          glides rather than jumps unless the visitor has asked for less
+          button, so keyboard users move along the row with Tab. The row
+          scrolls sideways, stopping with a photo's left edge at its start,
+          and glides rather than jumps unless the visitor has asked for less
           motion. A swipe past either end doesn't carry on into the browser's
-          back or forward gesture. The focus outline, teal-700 on white and
-          teal-400 on zinc-900, has 5.4:1 and 9.5:1 contrast. */}
+          back or forward gesture. The row scrolls, so it would clip anything
+          drawn outside it: 4px of padding, taken back by a negative margin,
+          leaves room for the photos' focus outlines. Those, teal-700 on white
+          and teal-400 on zinc-900, have 5.4:1 and 9.5:1 contrast. */}
       <section
         ref={row}
         aria-label="Photos"
         onScroll={updateEnds}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain rounded-2xl outline-offset-4 focus-visible:outline-2 focus-visible:outline-teal-700 motion-safe:scroll-smooth dark:focus-visible:outline-teal-400"
+        className="-m-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto overscroll-x-contain p-1 motion-safe:scroll-smooth"
       >
         {photos.map((photo, index) => (
           <figure
             key={photo.src.src}
             className="flex shrink-0 snap-start flex-col"
           >
-            <button type="button" onClick={() => setOpened(index)}>
+            <button
+              type="button"
+              onClick={() => setOpened(index)}
+              className="cursor-zoom-in rounded-2xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-400"
+            >
               <Image
                 src={photo.src}
                 alt={photo.alt}
