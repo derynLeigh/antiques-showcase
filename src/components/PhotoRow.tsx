@@ -130,7 +130,8 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
         </div>
       )}
       <PhotoViewer
-        photo={opened === undefined ? undefined : photos[opened]}
+        photos={photos}
+        index={opened}
         onClose={() => setOpened(undefined)}
       />
     </div>
