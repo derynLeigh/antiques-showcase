@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -349,6 +349,39 @@ describe('PhotoRow', () => {
       resizeRowTo(450)
 
       expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+  })
+
+  // Pressing a photo opens it large, in a dialog over the page. The row's own
+  // copy of the photo is still there behind it, so the test looks inside the
+  // dialog.
+  describe('when a photo is pressed', () => {
+    it('opens a dialog showing that photo', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+
+      await user.click(screen.getByRole('button', { name: photos[1].alt }))
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[1].alt,
+        }),
+      ).toBeInTheDocument()
+    })
+
+    // A keyboard user presses Enter on the photo Tab has reached.
+    it('opens it with Enter too', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      await user.tab()
+
+      await user.keyboard('{Enter}')
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[0].alt,
+        }),
+      ).toBeInTheDocument()
     })
   })
 
