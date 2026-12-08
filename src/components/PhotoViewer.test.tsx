@@ -41,6 +41,33 @@ describe('PhotoViewer', () => {
     ).toBeInTheDocument()
   })
 
+  // The photo is shown as large as fits: up to three-quarters of the screen's
+  // height, leaving room for its place, caption and buttons, and no wider than
+  // the screen less 1rem each side. sizes tells the browser that width before
+  // the photo loads, so it downloads a copy large enough and no larger.
+  it('sizes the photo to fit the screen, from its shape', () => {
+    const landscape: Piece['images'] = [
+      {
+        src: { src: '/connie-side.jpg', width: 400, height: 300 },
+        alt: 'Silver four-engined airliner model on a stand, from the side',
+      },
+    ]
+
+    render(
+      <PhotoViewer
+        photos={landscape}
+        index={0}
+        onShow={() => {}}
+        onClose={() => {}}
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: landscape[0].alt })).toHaveAttribute(
+      'sizes',
+      'min(100vw - 2rem, 75vh * 400 / 300)',
+    )
+  })
+
   // The caption is shown, and is the dialog's description, so screen readers
   // read it after the name.
   describe('with a caption', () => {
