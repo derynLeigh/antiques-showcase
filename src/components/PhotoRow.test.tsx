@@ -1,6 +1,6 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { PhotoRow } from '@/components/PhotoRow'
 import type { Piece } from '@/lib/piece'
@@ -21,6 +21,16 @@ const photos: Piece['images'] = [
   },
 ]
 
+// jsdom doesn't lay out or scroll the page, so the row is given a visible
+// width of 600 pixels, and its scrollBy is replaced to record how far it's
+// asked to scroll.
+function fakeScrolling(row: HTMLElement) {
+  const scrollBy = vi.fn()
+  Object.defineProperty(row, 'clientWidth', { value: 600 })
+  Object.defineProperty(row, 'scrollBy', { value: scrollBy })
+  return scrollBy
+}
+
 describe('PhotoRow', () => {
   // The row scrolls sideways. Keyboard users need to reach it to scroll it
   // with the arrow keys, and screen readers announce it by its name. The
@@ -33,5 +43,31 @@ describe('PhotoRow', () => {
 
     expect(document.activeElement).toHaveRole('region')
     expect(document.activeElement).toHaveAccessibleName('Photos')
+  })
+
+  // A whole screen's width at a time, so the photo half seen at the edge comes
+  // fully into view.
+  it('scrolls on by the width it shows with Next photos', async () => {
+    const user = userEvent.setup()
+    render(<PhotoRow photos={photos} />)
+    const scrollBy = fakeScrolling(
+      screen.getByRole('region', { name: 'Photos' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Next photos' }))
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 600 })
+  })
+
+  it('scrolls back by the width it shows with Previous photos', async () => {
+    const user = userEvent.setup()
+    render(<PhotoRow photos={photos} />)
+    const scrollBy = fakeScrolling(
+      screen.getByRole('region', { name: 'Photos' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Previous photos' }))
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -600 })
   })
 })
