@@ -199,11 +199,15 @@ This is where most of the showcase's new behaviour is test-driven.
 
 ### `PhotoRow` (`src/components/PhotoRow.tsx`)
 
-What it does: a piece's photos in one row, in the curator's order, that scrolls sideways. Built test-first in BOB-56. The row spans the white panel; the text below it keeps to the reading width. Every photo is the same height (16rem on a phone, so the next photo peeks in, 20rem from 640px and 28rem from 1024px) and as wide as its shape makes it. Previous photos and Next photos buttons move it a whole visible width at a time. The photos become buttons that open an enlarged view in BOB-57.
+What it does: a piece's photos in one row, in the curator's order, that scrolls sideways. Built test-first in BOB-56. The row spans the white panel; the text below it keeps to the reading width. Every photo is the same height (16rem on a phone, so the next photo peeks in, 20rem from 640px and 28rem from 1024px) and as wide as its shape makes it. Previous photos and Next photos buttons move it a whole visible width at a time. Each photo is a button that opens it in the enlarged view, `PhotoViewer` (BOB-57).
 
 | Behaviour                                                                                              | Kind                 | Level                           |
 | ------------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------- |
-| Is a region named Photos that Tab reaches, so keyboard users can scroll it with the arrow keys         | Drive: done (BOB-56) | Component, plus end-to-end      |
+| Is a region named Photos                                                                               | Drive: done (BOB-56) | Component                       |
+| Each photo is a button named by its alt text, and Tab moves from photo to photo                        | Drive: done (BOB-57) | Component, plus end-to-end      |
+| A photo Tab reaches is brought fully into view, moving the row no further than it must                 | Drive: done (BOB-57) | Component                       |
+| Pressing a photo, or Enter on it, opens it in `PhotoViewer`; closing returns focus to that photo       | Drive: done (BOB-57) | Component, plus end-to-end      |
+| Only the row's copy of each photo is in the page until one is opened                                   | Test (BOB-57)        | Component                       |
 | Next photos and Previous photos scroll it on or back by the width it shows                             | Drive: done (BOB-56) | Component, plus end-to-end      |
 | Previous photos is switched off at the start, and Next photos at the end, or up to a pixel short of it | Drive: done (BOB-56) | Component                       |
 | Shows the buttons only when the photos are wider together than the row, however many there are         | Drive: done (BOB-56) | Component                       |
@@ -220,7 +224,32 @@ Notes:
 - jsdom doesn't lay out or scroll, so the component tests fake the row's widths, scroll position, `scrollBy` and `ResizeObserver` with `fakeRowLayout` in `PhotoRow.test.tsx`.
 - In the browser tests, a click or wheel turn does nothing until React has taken over the page, so those tests wait for it with `waitForReact` in `e2e/smoke.spec.ts`.
 - The Connie fixture has three photos so its row overflows in both test browsers.
-- Contrast, measured from Tailwind v4's values: the buttons' text is 10.5:1 (zinc-700 on white) and 12.0:1 (zinc-300 on zinc-900); their edges are 4.8:1 and 3.7:1 (zinc-500); the focus outlines are 5.4:1 (teal-700) and 9.5:1 (teal-400).
+- Contrast, measured from Tailwind v4's values: the buttons' text is 10.5:1 (zinc-700 on white) and 12.0:1 (zinc-300 on zinc-900); their edges are 4.8:1 and 3.7:1 (zinc-500); the focus outlines, now on each photo, are 5.4:1 (teal-700) and 9.5:1 (teal-400).
+- The row has 4px of padding, taken back by a negative margin, so a scrolling row doesn't clip its photos' focus outlines.
+
+### `PhotoViewer` (`src/components/PhotoViewer.tsx`)
+
+What it does: the enlarged view of a piece's photo, in a Headless UI `Dialog` over a dimmed page. Built test-first in BOB-57. It's controlled: `PhotoRow` says which photo is open (`index`), and the viewer asks for another with `onShow` and to close with `onClose`. The photo is uncropped, up to 75vh tall and no wider than the screen less 1rem each side, with its place above it, its caption below, then Previous photo and Next photo.
+
+| Behaviour                                                                                        | Kind                 | Level                      |
+| ------------------------------------------------------------------------------------------------ | -------------------- | -------------------------- |
+| Is a dialog named by the photo's place, such as "Photo 2 of 4" ("Photo" for screen readers only) | Drive: done (BOB-57) | Component                  |
+| Shows the caption as the dialog's description                                                    | Drive: done (BOB-57) | Component                  |
+| The photo's `sizes` fits it to the screen, from its shape                                        | Drive: done (BOB-57) | Component                  |
+| Previous photo, Next photo and the arrow keys ask for the photo before or after                  | Drive: done (BOB-57) | Component, plus end-to-end |
+| Stops at the first and last photos rather than wrapping round; no buttons with one photo         | Drive: done (BOB-57) | Component                  |
+| Close and Esc ask to close it                                                                    | Drive: done (BOB-57) | Component, plus end-to-end |
+| A click on the dimmed page outside the photo closes it                                           | Test (BOB-57)        | End-to-end                 |
+| Focus stays inside while it's open, and the page behind doesn't scroll                           | Test (BOB-57)        | End-to-end, Chrome only    |
+| Its place and buttons have 4.5:1 contrast against the dimmed page, in light and dark mode        | Test (BOB-57)        | End-to-end                 |
+| Backdrop, layout and button styles                                                               | Skip                 |                            |
+
+Notes:
+
+- Headless UI provides moving focus into the dialog, keeping it there, returning it on close, closing on Esc or a click outside the `DialogPanel`, and locking the page's scroll. The tests check the results rather than how.
+- The dialog's own box has no size, since everything in it is fixed in place, so the browser tests check that its photo is visible (`expectShowing` in `e2e/smoke.spec.ts`).
+- Safari's Tab skips buttons unless the visitor turns on Press Tab to highlight each item, so the Tab-based browser tests run in Chrome only.
+- Contrast against the dimmed page, zinc-950 at 90% (rgb(34, 34, 36) over the white panel, rgb(11, 11, 13) over zinc-900): button text zinc-100, 14.5:1 and 17.9:1; place and caption zinc-300, 10.8:1 and 13.3:1; button edges zinc-400, 6.1:1 and 7.5:1; focus outline teal-400, 8.6:1 and 10.6:1.
 
 ---
 
@@ -282,6 +311,7 @@ Maps an `Image` component into MDX. **Skip**; it's covered when a piece page ren
 - **`next-themes`:** mock `useTheme` to assert `setTheme` calls.
 - **`window.matchMedia`:** jsdom doesn't implement it, so it needs a small stub in `vitest.setup.ts`.
 - **`ResizeObserver`:** jsdom doesn't implement it either. `vitest.setup.ts` adds one that never reports a change, so components that watch their size can render. `PhotoRow`'s tests swap in one they control.
+- **`scrollIntoView`:** jsdom doesn't scroll, so `vitest.setup.ts` adds one that does nothing. `PhotoRow`'s tests spy on it.
 - **Static images:** in Next, `import avatar from './avatar.jpg'` gives an object with width and height; under Vitest it's a plain string. The `staticImageImports` plugin in `vitest.config.mts` returns `{ src, width, height }` for image imports instead.
 - **MDX:** `@mdx-js/rollup` in `vitest.config.mts` compiles the fixture pieces, so the MDX source is tested against real files.
 - **Time:** `vi.setSystemTime` for anything showing the current year.
