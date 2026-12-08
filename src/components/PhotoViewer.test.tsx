@@ -223,4 +223,40 @@ describe('PhotoViewer', () => {
       ).not.toBeInTheDocument()
     })
   })
+
+  describe('when closed', () => {
+    it('asks to close with the Close button', async () => {
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={onClose}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+
+    it('asks to close with Esc', async () => {
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={onClose}
+        />,
+      )
+
+      await user.keyboard('{Escape}')
+
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+  })
 })

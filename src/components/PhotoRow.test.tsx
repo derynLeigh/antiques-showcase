@@ -384,6 +384,34 @@ describe('PhotoRow', () => {
       ).toBeInTheDocument()
     })
 
+    // Closing puts a keyboard user back where they were in the row, on the
+    // photo that opened the enlarged view, even after moving to another
+    // photo inside it.
+    it('closes with Close, returning focus to the photo that opened it', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      const opener = screen.getByRole('button', { name: photos[1].alt })
+      await user.click(opener)
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+    })
+
+    it('closes with Esc, returning focus to the photo that opened it', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      const opener = screen.getByRole('button', { name: photos[1].alt })
+      await user.click(opener)
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+    })
+
     // A keyboard user presses Enter on the photo Tab has reached.
     it('opens it with Enter too', async () => {
       const user = userEvent.setup()
