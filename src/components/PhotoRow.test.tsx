@@ -72,4 +72,18 @@ describe('PhotoRow', () => {
 
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -450 })
   })
+
+  // With nothing to scroll to, the buttons would do nothing.
+  describe('with one photo', () => {
+    it('shows no Previous photos or Next photos buttons', () => {
+      render(<PhotoRow photos={photos.slice(0, 1)} />)
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photos' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photos' }),
+      ).not.toBeInTheDocument()
+    })
+  })
 })
