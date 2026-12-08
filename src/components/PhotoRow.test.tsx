@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { PhotoRow } from '@/components/PhotoRow'
 import type { Piece } from '@/lib/piece'
@@ -21,13 +21,42 @@ const photos: Piece['images'] = [
   },
 ]
 
-// jsdom doesn't lay out or scroll the page, so the row is given a visible
-// width, and its scrollBy is replaced to record how far it's asked to scroll.
-function fakeScrolling(row: HTMLElement, { visibleWidth = 600 } = {}) {
+// jsdom doesn't lay out or scroll anything: every width and scroll position
+// is 0, and elements have no scrollBy. So the row's layout is faked before it
+// first appears: the width it shows, the width of all its photos together, and
+// how far it's scrolled. scrollBy is replaced to record how far the row is
+// asked to scroll, and scrollRowTo moves the row as a visitor would, firing a
+// scroll event. The fakes are removed when the test ends.
+function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
+  let scrolledTo = 0
   const scrollBy = vi.fn()
-  Object.defineProperty(row, 'clientWidth', { value: visibleWidth })
-  Object.defineProperty(row, 'scrollBy', { value: scrollBy })
-  return scrollBy
+  const spies = [
+    vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockReturnValue(visibleWidth),
+    vi
+      .spyOn(Element.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(fullWidth),
+    vi
+      .spyOn(Element.prototype, 'scrollLeft', 'get')
+      .mockImplementation(() => scrolledTo),
+  ]
+  Object.defineProperty(Element.prototype, 'scrollBy', {
+    value: scrollBy,
+    configurable: true,
+  })
+  onTestFinished(() => {
+    spies.forEach((spy) => spy.mockRestore())
+    Reflect.deleteProperty(Element.prototype, 'scrollBy')
+  })
+
+  return {
+    scrollBy,
+    scrollRowTo(left: number) {
+      scrolledTo = left
+      fireEvent.scroll(screen.getByRole('region', { name: 'Photos' }))
+    },
+  }
 }
 
 describe('PhotoRow', () => {
@@ -48,10 +77,8 @@ describe('PhotoRow', () => {
   // fully into view.
   it('scrolls on by the width it shows with Next photos', async () => {
     const user = userEvent.setup()
+    const { scrollBy } = fakeRowLayout()
     render(<PhotoRow photos={photos} />)
-    const scrollBy = fakeScrolling(
-      screen.getByRole('region', { name: 'Photos' }),
-    )
 
     await user.click(screen.getByRole('button', { name: 'Next photos' }))
 
@@ -59,18 +86,57 @@ describe('PhotoRow', () => {
   })
 
   // A different width from the Next test's, so the distance is shown to come
-  // from the row's own width rather than a fixed number.
+  // from the row's own width rather than a fixed number. The row starts part
+  // way along, so there's somewhere to go back to.
   it('scrolls back by the width it shows with Previous photos', async () => {
     const user = userEvent.setup()
+    const { scrollBy, scrollRowTo } = fakeRowLayout({ visibleWidth: 450 })
     render(<PhotoRow photos={photos} />)
-    const scrollBy = fakeScrolling(
-      screen.getByRole('region', { name: 'Photos' }),
-      { visibleWidth: 450 },
-    )
+    scrollRowTo(450)
 
     await user.click(screen.getByRole('button', { name: 'Previous photos' }))
 
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -450 })
+  })
+
+  // A button that can't move the row any further is switched off, so it's
+  // clear there's no more to see that way.
+  describe('at the start of the row', () => {
+    it('switches off Previous photos, leaving Next photos on', () => {
+      fakeRowLayout()
+
+      render(<PhotoRow photos={photos} />)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+  })
+
+  describe('at the end of the row', () => {
+    it('switches off Next photos, leaving Previous photos on', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1200)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeEnabled()
+    })
+
+    // On screens with more than one device pixel to a CSS pixel, a row
+    // scrolled all the way can stop a fraction of a pixel short of the end.
+    it('counts a row within a pixel of the end as at the end', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1199.5)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeDisabled()
+    })
   })
 
   // With nothing to scroll to, the buttons would do nothing.
