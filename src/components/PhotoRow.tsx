@@ -48,12 +48,17 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </figure>
         ))}
       </section>
-      <button type="button" onClick={() => scrollRow(-1)}>
-        Previous photos
-      </button>
-      <button type="button" onClick={() => scrollRow(1)}>
-        Next photos
-      </button>
+      {/* With one photo there's nothing to scroll to. */}
+      {photos.length > 1 && (
+        <>
+          <button type="button" onClick={() => scrollRow(-1)}>
+            Previous photos
+          </button>
+          <button type="button" onClick={() => scrollRow(1)}>
+            Next photos
+          </button>
+        </>
+      )}
     </div>
   )
 }
