@@ -39,6 +39,9 @@ export function PhotoViewer({
             {photos.length}
           </DialogTitle>
           <Image src={photo.src} alt={photo.alt} />
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
           <Description>{photo.caption}</Description>
           {/* With one photo there's nowhere to move to. They stop at the
               first and last photos rather than wrapping round. */}
