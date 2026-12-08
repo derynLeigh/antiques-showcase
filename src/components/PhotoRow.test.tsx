@@ -110,6 +110,22 @@ describe('PhotoRow', () => {
     expect(document.activeElement).toHaveAccessibleName('Photos')
   })
 
+  // The first photo is the main one, the first thing a visitor sees, so it
+  // loads straight away, ahead of the page's other images. The rest wait
+  // until they're scrolled near, so opening the page doesn't download them
+  // all.
+  it('loads the first photo straight away and the rest as they near view', () => {
+    render(<PhotoRow photos={photos} />)
+
+    const [first, ...rest] = screen.getAllByRole('img')
+    expect(first).toHaveAttribute('loading', 'eager')
+    expect(first).toHaveAttribute('fetchpriority', 'high')
+    rest.forEach((photo) => {
+      expect(photo).toHaveAttribute('loading', 'lazy')
+      expect(photo).not.toHaveAttribute('fetchpriority', 'high')
+    })
+  })
+
   // Every photo in the row is the same height, so each is as wide as its
   // shape makes it at that height: 20rem on a phone or tablet, 28rem from
   // 1024px up. sizes tells the browser that width before the photo loads, so
