@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -26,14 +26,30 @@ const photos: Piece['images'] = [
 // first appears: the width it shows, the width of all its photos together, and
 // how far it's scrolled. scrollBy is replaced to record how far the row is
 // asked to scroll, and scrollRowTo moves the row as a visitor would, firing a
-// scroll event. The fakes are removed when the test ends.
+// scroll event. resizeRowTo changes the width the row shows, as turning a
+// phone sideways does, and reports it to whatever is observing the row's size,
+// as a browser's ResizeObserver would. The fakes are removed when the test
+// ends.
 function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
+  let shownWidth = visibleWidth
   let scrolledTo = 0
   const scrollBy = vi.fn()
+  const sizeWatchers: ResizeObserverCallback[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe() {
+        sizeWatchers.push(this.callback)
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   const spies = [
     vi
       .spyOn(Element.prototype, 'clientWidth', 'get')
-      .mockReturnValue(visibleWidth),
+      .mockImplementation(() => shownWidth),
     vi
       .spyOn(Element.prototype, 'scrollWidth', 'get')
       .mockReturnValue(fullWidth),
@@ -48,6 +64,7 @@ function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
   onTestFinished(() => {
     spies.forEach((spy) => spy.mockRestore())
     Reflect.deleteProperty(Element.prototype, 'scrollBy')
+    vi.unstubAllGlobals()
   })
 
   return {
@@ -55,6 +72,12 @@ function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
     scrollRowTo(left: number) {
       scrolledTo = left
       fireEvent.scroll(screen.getByRole('region', { name: 'Photos' }))
+    },
+    resizeRowTo(width: number) {
+      shownWidth = width
+      act(() =>
+        sizeWatchers.forEach((callback) => callback([], {} as ResizeObserver)),
+      )
     },
   }
 }
@@ -187,6 +210,44 @@ describe('PhotoRow', () => {
       fakeRowLayout({ visibleWidth: 1800, fullWidth: 1800 })
 
       render(<PhotoRow photos={photos} />)
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photos' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photos' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  // Turning a phone sideways, or making a window wider or narrower, changes
+  // how much of the row shows, and so whether every photo fits.
+  describe('when the row changes size', () => {
+    it('shows the buttons once the photos no longer fit', () => {
+      const { resizeRowTo } = fakeRowLayout({
+        visibleWidth: 1800,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+
+      resizeRowTo(600)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Next photos' }),
+      ).toBeInTheDocument()
+    })
+
+    it('hides the buttons once every photo fits', () => {
+      const { resizeRowTo } = fakeRowLayout({
+        visibleWidth: 600,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+
+      resizeRowTo(1800)
 
       expect(
         screen.queryByRole('button', { name: 'Previous photos' }),
