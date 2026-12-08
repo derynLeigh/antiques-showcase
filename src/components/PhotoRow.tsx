@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { Piece } from '@/lib/piece'
 
@@ -14,6 +14,15 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   const row = useRef<HTMLElement>(null)
   // Where the row is scrolled to. It starts at the start.
   const [ends, setEnds] = useState({ atStart: true, atEnd: false })
+  // Whether the photos are wider together than the row, so there's somewhere
+  // to scroll to. Taken to be so until the row is measured, as it is on most
+  // screens.
+  const [overflows, setOverflows] = useState(true)
+
+  useEffect(() => {
+    const element = row.current
+    if (element) setOverflows(element.scrollWidth > element.clientWidth)
+  }, [])
 
   // A whole visible width at a time: 1 for on, -1 for back.
   function scrollRow(direction: 1 | -1) {
@@ -64,8 +73,8 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </figure>
         ))}
       </section>
-      {/* With one photo there's nothing to scroll to. */}
-      {photos.length > 1 && (
+      {/* When every photo fits there's nothing to scroll to. */}
+      {overflows && (
         <>
           <button
             type="button"
