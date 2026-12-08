@@ -27,7 +27,10 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
     const measure = () =>
       setOverflows(element.scrollWidth > element.clientWidth)
     measure()
-    new ResizeObserver(measure).observe(element)
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    // Stops watching once the row is taken off the page.
+    return () => observer.disconnect()
   }, [])
 
   // A whole visible width at a time: 1 for on, -1 for back.
