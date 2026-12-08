@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 
+import { PhotoViewer } from '@/components/PhotoViewer'
 import type { Piece } from '@/lib/piece'
 
 // A piece's photos, in the curator's order. The first is the main photo,
@@ -20,6 +21,8 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   // to scroll to. Taken to be so until the row is measured, as it is on most
   // screens.
   const [overflows, setOverflows] = useState(true)
+  // Which photo is open in the enlarged view, if any.
+  const [opened, setOpened] = useState<number>()
 
   // Measured when the row first appears, then again whenever it changes size,
   // as when a phone is turned sideways.
@@ -78,7 +81,7 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
             key={photo.src.src}
             className="flex shrink-0 snap-start flex-col"
           >
-            <button type="button">
+            <button type="button" onClick={() => setOpened(index)}>
               <Image
                 src={photo.src}
                 alt={photo.alt}
@@ -126,6 +129,10 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </button>
         </div>
       )}
+      <PhotoViewer
+        photo={opened === undefined ? undefined : photos[opened]}
+        onClose={() => setOpened(undefined)}
+      />
     </div>
   )
 }
