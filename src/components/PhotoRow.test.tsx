@@ -1,0 +1,356 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { PhotoRow } from '@/components/PhotoRow'
+import type { Piece } from '@/lib/piece'
+
+// Three photos of a model airliner, in the curator's order.
+const photos: Piece['images'] = [
+  {
+    src: { src: '/connie-side.jpg', width: 100, height: 100 },
+    alt: 'Silver four-engined airliner model on a stand, from the side',
+  },
+  {
+    src: { src: '/connie-tail.jpg', width: 100, height: 100 },
+    alt: "Close-up of the model airliner's triple tail fins",
+  },
+  {
+    src: { src: '/connie-stand.jpg', width: 100, height: 100 },
+    alt: "The chrome stand, with the maker's plate on its base",
+  },
+]
+
+// jsdom doesn't lay out or scroll anything: every width and scroll position
+// is 0, and elements have no scrollBy. So the row's layout is faked before it
+// first appears: the width it shows, the width of all its photos together, and
+// how far it's scrolled. scrollBy is replaced to record how far the row is
+// asked to scroll, and scrollRowTo moves the row as a visitor would, firing a
+// scroll event. resizeRowTo changes the width the row shows, as turning a
+// phone sideways does, and reports it to whatever is observing the row's size,
+// as a browser's ResizeObserver would. watchedElements lists the elements whose
+// size is still being watched. The fakes are removed when the test ends.
+function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
+  let shownWidth = visibleWidth
+  let scrolledTo = 0
+  const scrollBy = vi.fn()
+  // Each element being watched, with the observer watching it.
+  let watching: {
+    observer: ResizeObserver
+    target: Element
+    callback: ResizeObserverCallback
+  }[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        watching.push({ observer: this, target, callback: this.callback })
+      }
+      unobserve(target: Element) {
+        watching = watching.filter(
+          (watch) => watch.observer !== this || watch.target !== target,
+        )
+      }
+      disconnect() {
+        watching = watching.filter((watch) => watch.observer !== this)
+      }
+    },
+  )
+  const spies = [
+    vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => shownWidth),
+    vi
+      .spyOn(Element.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(fullWidth),
+    vi
+      .spyOn(Element.prototype, 'scrollLeft', 'get')
+      .mockImplementation(() => scrolledTo),
+  ]
+  Object.defineProperty(Element.prototype, 'scrollBy', {
+    value: scrollBy,
+    configurable: true,
+  })
+  onTestFinished(() => {
+    spies.forEach((spy) => spy.mockRestore())
+    Reflect.deleteProperty(Element.prototype, 'scrollBy')
+    vi.unstubAllGlobals()
+  })
+
+  return {
+    scrollBy,
+    scrollRowTo(left: number) {
+      scrolledTo = left
+      fireEvent.scroll(screen.getByRole('region', { name: 'Photos' }))
+    },
+    resizeRowTo(width: number) {
+      shownWidth = width
+      act(() =>
+        watching.forEach(({ observer, callback }) => callback([], observer)),
+      )
+    },
+    watchedElements() {
+      return watching.map(({ target }) => target)
+    },
+  }
+}
+
+describe('PhotoRow', () => {
+  // The row scrolls sideways. Keyboard users need to reach it to scroll it
+  // with the arrow keys, and screen readers announce it by its name. The
+  // photos become buttons, each its own Tab stop, in BOB-57.
+  it('is a named area, Photos, that Tab reaches', async () => {
+    const user = userEvent.setup()
+    render(<PhotoRow photos={photos} />)
+
+    await user.tab()
+
+    expect(document.activeElement).toHaveRole('region')
+    expect(document.activeElement).toHaveAccessibleName('Photos')
+  })
+
+  // The first photo is the main one, the first thing a visitor sees, so it
+  // loads straight away, ahead of the page's other images. The rest wait
+  // until they're scrolled near, so opening the page doesn't download them
+  // all.
+  it('loads the first photo straight away and the rest as they near view', () => {
+    render(<PhotoRow photos={photos} />)
+
+    const [first, ...rest] = screen.getAllByRole('img')
+    expect(first).toHaveAttribute('loading', 'eager')
+    expect(first).toHaveAttribute('fetchpriority', 'high')
+    rest.forEach((photo) => {
+      expect(photo).toHaveAttribute('loading', 'lazy')
+      expect(photo).not.toHaveAttribute('fetchpriority', 'high')
+    })
+  })
+
+  // Every photo in the row is the same height, so each is as wide as its
+  // shape makes it at that height: 16rem on a phone, so the next photo peeks
+  // in beside it, 20rem from 640px and 28rem from 1024px. sizes tells the
+  // browser that width before the photo loads, so it downloads a copy no
+  // larger than it needs.
+  it("gives each photo its width at the row's height, from its shape", () => {
+    const landscapeAndPortrait: Piece['images'] = [
+      {
+        src: { src: '/connie-side.jpg', width: 400, height: 300 },
+        alt: 'Silver four-engined airliner model on a stand, from the side',
+      },
+      {
+        src: { src: '/connie-tail.jpg', width: 300, height: 400 },
+        alt: "Close-up of the model airliner's triple tail fins",
+      },
+    ]
+
+    render(<PhotoRow photos={landscapeAndPortrait} />)
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Silver four-engined airliner model on a stand, from the side',
+      }),
+    ).toHaveAttribute(
+      'sizes',
+      '(min-width: 1024px) calc(28rem * 400 / 300), (min-width: 640px) calc(20rem * 400 / 300), calc(16rem * 400 / 300)',
+    )
+    expect(
+      screen.getByRole('img', {
+        name: "Close-up of the model airliner's triple tail fins",
+      }),
+    ).toHaveAttribute(
+      'sizes',
+      '(min-width: 1024px) calc(28rem * 300 / 400), (min-width: 640px) calc(20rem * 300 / 400), calc(16rem * 300 / 400)',
+    )
+  })
+
+  // A whole screen's width at a time, so the photo half seen at the edge comes
+  // fully into view.
+  it('scrolls on by the width it shows with Next photos', async () => {
+    const user = userEvent.setup()
+    const { scrollBy } = fakeRowLayout()
+    render(<PhotoRow photos={photos} />)
+
+    await user.click(screen.getByRole('button', { name: 'Next photos' }))
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 600 })
+  })
+
+  // A different width from the Next test's, so the distance is shown to come
+  // from the row's own width rather than a fixed number. The row starts part
+  // way along, so there's somewhere to go back to.
+  it('scrolls back by the width it shows with Previous photos', async () => {
+    const user = userEvent.setup()
+    const { scrollBy, scrollRowTo } = fakeRowLayout({ visibleWidth: 450 })
+    render(<PhotoRow photos={photos} />)
+    scrollRowTo(450)
+
+    await user.click(screen.getByRole('button', { name: 'Previous photos' }))
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -450 })
+  })
+
+  // A button that can't move the row any further is switched off, so it's
+  // clear there's no more to see that way.
+  describe('at the start of the row', () => {
+    it('switches off Previous photos, leaving Next photos on', () => {
+      fakeRowLayout()
+
+      render(<PhotoRow photos={photos} />)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+
+    // Scrolling back by hand, not only with Previous photos.
+    it('switches Previous photos off again once scrolled back to it', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(600)
+
+      scrollRowTo(0)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeDisabled()
+    })
+  })
+
+  describe('at the end of the row', () => {
+    it('switches off Next photos, leaving Previous photos on', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1200)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeEnabled()
+    })
+
+    // On screens with more than one device pixel to a CSS pixel, a row
+    // scrolled all the way can stop a fraction of a pixel short of the end.
+    // A whole pixel short is the furthest that still counts.
+    it('counts a row up to a pixel short of the end as at the end', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1199)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeDisabled()
+    })
+
+    it("doesn't count a row more than a pixel short as at the end", () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1198.5)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+  })
+
+  // Whether there's anywhere to scroll to depends on the photos' width, not
+  // how many there are: even a single photo, such as a panorama on a phone,
+  // can be wider than the row.
+  describe('when the photos are wider than the row', () => {
+    it('shows the Previous photos and Next photos buttons', () => {
+      fakeRowLayout({ visibleWidth: 600, fullWidth: 1200 })
+
+      render(<PhotoRow photos={photos.slice(0, 1)} />)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Next photos' }),
+      ).toBeInTheDocument()
+    })
+  })
+
+  // On a wide screen a few photos can all fit side by side, leaving nothing
+  // to scroll to, so the buttons would do nothing.
+  describe('when every photo fits in the row', () => {
+    it('shows no Previous photos or Next photos buttons', () => {
+      fakeRowLayout({ visibleWidth: 1800, fullWidth: 1800 })
+
+      render(<PhotoRow photos={photos} />)
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photos' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photos' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  // Turning a phone sideways, or making a window wider or narrower, changes
+  // how much of the row shows, and so whether every photo fits.
+  describe('when the row changes size', () => {
+    it('shows the buttons once the photos no longer fit', () => {
+      const { resizeRowTo } = fakeRowLayout({
+        visibleWidth: 1800,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+
+      resizeRowTo(600)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Next photos' }),
+      ).toBeInTheDocument()
+    })
+
+    it('hides the buttons once every photo fits', () => {
+      const { resizeRowTo } = fakeRowLayout({
+        visibleWidth: 600,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+
+      resizeRowTo(1800)
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photos' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photos' }),
+      ).not.toBeInTheDocument()
+    })
+
+    // A browser doesn't always report a scroll when a row changes size. A row
+    // scrolled to the end that then narrows has more to show beyond it, so
+    // Next photos must come back on without waiting for a scroll.
+    it('switches Next photos back on once narrowing leaves more to see', () => {
+      const { scrollRowTo, resizeRowTo } = fakeRowLayout({
+        visibleWidth: 600,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(1200)
+
+      resizeRowTo(450)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
+  })
+
+  // Once the row has gone there's nothing to measure, so the page stops
+  // watching for it to change size, rather than holding on to it.
+  describe('when taken off the page', () => {
+    it('stops watching its size', () => {
+      const { watchedElements } = fakeRowLayout()
+      const { unmount } = render(<PhotoRow photos={photos} />)
+
+      unmount()
+
+      expect(watchedElements()).toHaveLength(0)
+    })
+  })
+})

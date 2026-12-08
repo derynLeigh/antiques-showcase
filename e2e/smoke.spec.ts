@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { contrastWithBackground } from './contrast'
 
@@ -29,6 +29,21 @@ test.describe('home page', () => {
   })
 })
 
+// React attaches its event handlers once the page's JavaScript has run
+// (hydration). Until then a click or a wheel does nothing, so a test that
+// uses one on a component with its own handlers waits for this first. React
+// marks each element it has taken over with a property whose name starts
+// __reactFiber, the only sign of it from outside.
+async function waitForReact(element: Locator) {
+  await expect
+    .poll(() =>
+      element.evaluate((node) =>
+        Object.keys(node).some((key) => key.startsWith('__reactFiber')),
+      ),
+    )
+    .toBe(true)
+}
+
 // The smoke build copies the fixture pieces in under smoke- names.
 const teaCaddy = {
   path: '/collection/smoke-georgian-tea-caddy',
@@ -40,6 +55,13 @@ const teaCaddy = {
 const connie = {
   path: '/collection/smoke-connie',
   title: "Lockheed Constellation 'Connie' shop display model",
+  made: '1950s',
+  // Three photos, wider together than the row on a phone and a desktop.
+  photos: [
+    'Silver model airliner with four propellers, on its stand',
+    "Close-up of the model airliner's triple tail fins",
+    "The chrome stand, with the maker's plate on its base",
+  ],
 }
 
 test.describe('collection page', () => {
@@ -143,6 +165,128 @@ test.describe('piece page', () => {
     expect(served).toEqual(stated)
     expect(stated.width).toBeGreaterThan(0)
   })
+})
+
+// The row scrolls sideways inside the page, which only a real browser lays
+// out and scrolls.
+test.describe('photo row', () => {
+  test('moves on with Next photos', async ({ page }) => {
+    const errors = watchForErrors(page)
+    await page.goto(connie.path)
+    const row = page.getByRole('region', { name: 'Photos' })
+    await waitForReact(row)
+
+    await page.getByRole('button', { name: 'Next photos' }).click()
+
+    await expect
+      .poll(() => row.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0)
+    await expect(
+      page.getByRole('button', { name: 'Previous photos' }),
+    ).toBeEnabled()
+    expect(errors).toEqual([])
+  })
+
+  // All but the first photo load only as they near view, so each is scrolled
+  // to before checking the browser decoded it. A photo that fails to load
+  // still shows its alt text, so being visible isn't enough.
+  test('loads every photo once it is scrolled to', async ({ page }) => {
+    const errors = watchForErrors(page)
+    await page.goto(connie.path)
+
+    for (const name of connie.photos) {
+      const photo = page.getByRole('img', { name })
+      await photo.scrollIntoViewIfNeeded()
+
+      await expect
+        .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0)
+    }
+    expect(errors).toEqual([])
+  })
+
+  // A row that caught the mouse wheel would trap a visitor scrolling down the
+  // page with the pointer over the photos. With less motion asked for, the
+  // row jumps rather than glides, so a scroll it shouldn't make shows at once.
+  test.describe('with less motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('lets the mouse wheel scroll the page, not the row', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'A phone has no mouse wheel')
+      await page.goto(connie.path)
+      const row = page.getByRole('region', { name: 'Photos' })
+      await waitForReact(row)
+      await row.hover()
+
+      await page.mouse.wheel(0, 300)
+
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0)
+      expect(await row.evaluate((element) => element.scrollLeft)).toBe(0)
+    })
+  })
+
+  // Keyboard users scroll the row with the arrow keys once Tab reaches it.
+  test('is reached with Tab', async ({ page }) => {
+    await page.goto(connie.path)
+    const row = page.getByRole('region', { name: 'Photos' })
+
+    for (let presses = 0; presses < 20; presses++) {
+      await page.keyboard.press('Tab')
+      if (await row.evaluate((element) => element === document.activeElement))
+        break
+    }
+
+    await expect(row).toBeFocused()
+  })
+
+  // The buttons are in the page as built, before the browser has measured
+  // the row, so on most screens they don't pop in after it loads. Without
+  // JavaScript the page is as built.
+  test.describe('before the row is measured', () => {
+    test.use({ javaScriptEnabled: false })
+
+    test('shows the Previous photos and Next photos buttons', async ({
+      page,
+    }) => {
+      await page.goto(connie.path)
+
+      await expect(
+        page.getByRole('button', { name: 'Previous photos' }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Next photos' }),
+      ).toBeVisible()
+    })
+  })
+
+  // The date and title sit on the white panel, or zinc-900 in dark mode,
+  // below the photos.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+      test.use({ colorScheme })
+
+      test('the date and title beneath it have enough contrast to read', async ({
+        page,
+      }) => {
+        await page.goto(connie.path)
+
+        const title = page.getByRole('heading', {
+          level: 1,
+          name: connie.title,
+        })
+        const made = page.getByText(connie.made, { exact: true })
+        await title.scrollIntoViewIfNeeded()
+
+        expect(await contrastWithBackground(title)).toBeGreaterThanOrEqual(4.5)
+        expect(await contrastWithBackground(made)).toBeGreaterThanOrEqual(4.5)
+      })
+    })
+  }
 })
 
 // The tea caddy fixture is open to offers and Connie isn't.
