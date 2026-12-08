@@ -1,0 +1,37 @@
+import { render } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+
+import { PhotoRow } from '@/components/PhotoRow'
+import type { Piece } from '@/lib/piece'
+
+// Three photos of a model airliner, in the curator's order.
+const photos: Piece['images'] = [
+  {
+    src: { src: '/connie-side.jpg', width: 100, height: 100 },
+    alt: 'Silver four-engined airliner model on a stand, from the side',
+  },
+  {
+    src: { src: '/connie-tail.jpg', width: 100, height: 100 },
+    alt: "Close-up of the model airliner's triple tail fins",
+  },
+  {
+    src: { src: '/connie-stand.jpg', width: 100, height: 100 },
+    alt: "The chrome stand, with the maker's plate on its base",
+  },
+]
+
+describe('PhotoRow', () => {
+  // The row scrolls sideways. Keyboard users need to reach it to scroll it
+  // with the arrow keys, and screen readers announce it by its name. The
+  // photos become buttons, each its own Tab stop, in BOB-57.
+  it('is a named area, Photos, that Tab reaches', async () => {
+    const user = userEvent.setup()
+    render(<PhotoRow photos={photos} />)
+
+    await user.tab()
+
+    expect(document.activeElement).toHaveRole('region')
+    expect(document.activeElement).toHaveAccessibleName('Photos')
+  })
+})
