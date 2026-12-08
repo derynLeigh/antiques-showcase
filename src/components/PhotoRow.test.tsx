@@ -110,6 +110,42 @@ describe('PhotoRow', () => {
     expect(document.activeElement).toHaveAccessibleName('Photos')
   })
 
+  // Every photo in the row is the same height, so each is as wide as its
+  // shape makes it at that height: 20rem on a phone or tablet, 28rem from
+  // 1024px up. sizes tells the browser that width before the photo loads, so
+  // it downloads a copy no larger than it needs.
+  it("gives each photo its width at the row's height, from its shape", () => {
+    const landscapeAndPortrait: Piece['images'] = [
+      {
+        src: { src: '/connie-side.jpg', width: 400, height: 300 },
+        alt: 'Silver four-engined airliner model on a stand, from the side',
+      },
+      {
+        src: { src: '/connie-tail.jpg', width: 300, height: 400 },
+        alt: "Close-up of the model airliner's triple tail fins",
+      },
+    ]
+
+    render(<PhotoRow photos={landscapeAndPortrait} />)
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Silver four-engined airliner model on a stand, from the side',
+      }),
+    ).toHaveAttribute(
+      'sizes',
+      '(min-width: 1024px) calc(28rem * 400 / 300), calc(20rem * 400 / 300)',
+    )
+    expect(
+      screen.getByRole('img', {
+        name: "Close-up of the model airliner's triple tail fins",
+      }),
+    ).toHaveAttribute(
+      'sizes',
+      '(min-width: 1024px) calc(28rem * 300 / 400), calc(20rem * 300 / 400)',
+    )
+  })
+
   // A whole screen's width at a time, so the photo half seen at the edge comes
   // fully into view.
   it('scrolls on by the width it shows with Next photos', async () => {
