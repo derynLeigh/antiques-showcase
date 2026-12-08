@@ -176,9 +176,12 @@ describe('PhotoRow', () => {
     })
   })
 
-  // Two is the fewest photos with somewhere to scroll to.
+  // Two is the fewest photos with somewhere to scroll to, when they're wider
+  // together than the row.
   describe('with two photos', () => {
     it('shows the Previous photos and Next photos buttons', () => {
+      fakeRowLayout({ visibleWidth: 600, fullWidth: 1200 })
+
       render(<PhotoRow photos={photos.slice(0, 2)} />)
 
       expect(
@@ -187,6 +190,23 @@ describe('PhotoRow', () => {
       expect(
         screen.getByRole('button', { name: 'Next photos' }),
       ).toBeInTheDocument()
+    })
+  })
+
+  // On a wide screen a few photos can all fit side by side, leaving nothing
+  // to scroll to, so the buttons would do nothing.
+  describe('when every photo fits in the row', () => {
+    it('shows no Previous photos or Next photos buttons', () => {
+      fakeRowLayout({ visibleWidth: 1800, fullWidth: 1800 })
+
+      render(<PhotoRow photos={photos} />)
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photos' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photos' }),
+      ).not.toBeInTheDocument()
     })
   })
 })
