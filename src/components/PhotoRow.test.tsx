@@ -86,4 +86,18 @@ describe('PhotoRow', () => {
       ).not.toBeInTheDocument()
     })
   })
+
+  // Two is the fewest photos with somewhere to scroll to.
+  describe('with two photos', () => {
+    it('shows the Previous photos and Next photos buttons', () => {
+      render(<PhotoRow photos={photos.slice(0, 2)} />)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Next photos' }),
+      ).toBeInTheDocument()
+    })
+  })
 })
