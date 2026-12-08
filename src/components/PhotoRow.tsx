@@ -9,7 +9,9 @@ import type { Piece } from '@/lib/piece'
 // phone-sized copy.
 export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   return (
-    <div className="mt-8 space-y-8">
+    // A section with a name is a region landmark. tabIndex lets keyboard users
+    // reach it to scroll it with the arrow keys.
+    <section aria-label="Photos" tabIndex={0} className="mt-8 space-y-8">
       {photos.map((photo, index) => (
         <figure key={photo.src.src}>
           <Image
@@ -28,6 +30,6 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           )}
         </figure>
       ))}
-    </div>
+    </section>
   )
 }
