@@ -38,7 +38,14 @@ export function PhotoViewer({
             <span className="sr-only">Photo</span> {index + 1} of{' '}
             {photos.length}
           </DialogTitle>
-          <Image src={photo.src} alt={photo.alt} />
+          {/* As large as fits: up to three-quarters of the screen's height,
+              and no wider than the screen less 1rem each side. sizes gives
+              the browser that width, so it downloads a large enough copy. */}
+          <Image
+            src={photo.src}
+            alt={photo.alt}
+            sizes={`min(100vw - 2rem, 75vh * ${photo.src.width} / ${photo.src.height})`}
+          />
           <button type="button" onClick={onClose}>
             Close
           </button>
