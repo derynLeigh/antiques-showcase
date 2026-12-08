@@ -28,22 +28,33 @@ const photos: Piece['images'] = [
 // asked to scroll, and scrollRowTo moves the row as a visitor would, firing a
 // scroll event. resizeRowTo changes the width the row shows, as turning a
 // phone sideways does, and reports it to whatever is observing the row's size,
-// as a browser's ResizeObserver would. The fakes are removed when the test
-// ends.
+// as a browser's ResizeObserver would. watchedElements lists the elements whose
+// size is still being watched. The fakes are removed when the test ends.
 function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
   let shownWidth = visibleWidth
   let scrolledTo = 0
   const scrollBy = vi.fn()
-  const sizeWatchers: ResizeObserverCallback[] = []
+  // Each element being watched, with the observer watching it.
+  let watching: {
+    observer: ResizeObserver
+    target: Element
+    callback: ResizeObserverCallback
+  }[] = []
   vi.stubGlobal(
     'ResizeObserver',
     class {
       constructor(private callback: ResizeObserverCallback) {}
-      observe() {
-        sizeWatchers.push(this.callback)
+      observe(target: Element) {
+        watching.push({ observer: this, target, callback: this.callback })
       }
-      unobserve() {}
-      disconnect() {}
+      unobserve(target: Element) {
+        watching = watching.filter(
+          (watch) => watch.observer !== this || watch.target !== target,
+        )
+      }
+      disconnect() {
+        watching = watching.filter((watch) => watch.observer !== this)
+      }
     },
   )
   const spies = [
@@ -76,8 +87,11 @@ function fakeRowLayout({ visibleWidth = 600, fullWidth = 1800 } = {}) {
     resizeRowTo(width: number) {
       shownWidth = width
       act(() =>
-        sizeWatchers.forEach((callback) => callback([], {} as ResizeObserver)),
+        watching.forEach(({ observer, callback }) => callback([], observer)),
       )
+    },
+    watchedElements() {
+      return watching.map(({ target }) => target)
     },
   }
 }
@@ -255,6 +269,19 @@ describe('PhotoRow', () => {
       expect(
         screen.queryByRole('button', { name: 'Next photos' }),
       ).not.toBeInTheDocument()
+    })
+  })
+
+  // Once the row has gone there's nothing to measure, so the page stops
+  // watching for it to change size, rather than holding on to it.
+  describe('when taken off the page', () => {
+    it('stops watching its size', () => {
+      const { watchedElements } = fakeRowLayout()
+      const { unmount } = render(<PhotoRow photos={photos} />)
+
+      unmount()
+
+      expect(watchedElements()).toHaveLength(0)
     })
   })
 })
