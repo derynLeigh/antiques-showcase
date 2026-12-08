@@ -352,6 +352,35 @@ describe('PhotoRow', () => {
     })
   })
 
+  // Only the edge of the next photo peeks in, and a browser doesn't scroll a
+  // row to show the rest of a photo that Tab reaches. So the photo asks to be
+  // brought fully into view, moving the row no further than it must and the
+  // page not at all. jsdom has no scrollIntoView, so a stand-in records which
+  // element asked, and how.
+  it('brings a photo fully into view when Tab reaches it', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+    render(<PhotoRow photos={photos} />)
+    await user.tab()
+
+    await user.tab()
+
+    expect(scrollIntoView).toHaveBeenLastCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+      screen.getByRole('button', { name: photos[1].alt }),
+    )
+  })
+
   // A large copy of a photo is only downloaded once it's opened, so the
   // piece page stays light. Until then, the only images are the row's own
   // copies, one for each photo. Hidden images count too: a browser downloads
