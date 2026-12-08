@@ -26,8 +26,12 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   useEffect(() => {
     const element = row.current
     if (!element) return
-    const measure = () =>
+    // A browser doesn't always report a scroll when the row changes size, so
+    // where it ends is worked out again here too.
+    const measure = () => {
       setOverflows(element.scrollWidth > element.clientWidth)
+      updateEnds()
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
