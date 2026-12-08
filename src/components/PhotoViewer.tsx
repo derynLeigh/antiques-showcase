@@ -44,59 +44,68 @@ export function PhotoViewer({
           and over zinc-900 makes rgb(11, 11, 13). Contrast is given for each,
           lighter first. */}
       <DialogBackdrop className="fixed inset-0 bg-zinc-950/90" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        {/* Clicking anywhere outside the panel closes the view. */}
-        {photo && index !== undefined && (
-          <DialogPanel className="flex max-h-full flex-col items-center gap-3">
-            {/* The place, zinc-300: 10.8:1 and 13.3:1. */}
-            <div className="flex w-full items-center justify-between gap-4">
-              <DialogTitle className="text-sm text-zinc-300">
-                <span className="sr-only">Photo</span> {index + 1} of{' '}
-                {photos.length}
-              </DialogTitle>
-              <button type="button" onClick={onClose} className={buttonStyles}>
-                Close
-              </button>
-            </div>
-            {/* As large as fits: up to three-quarters of the screen's height,
+      {/* The view scrolls when it's taller than the screen, as on a phone on
+          its side, since the page behind is locked. The inner box is at least
+          the screen's height, so the panel is centred when it fits. */}
+      <div className="fixed inset-0 overflow-y-auto">
+        <div className="flex min-h-full items-center justify-center p-4">
+          {/* Clicking anywhere outside the panel closes the view. */}
+          {photo && index !== undefined && (
+            <DialogPanel className="flex flex-col items-center gap-3">
+              {/* The place, zinc-300: 10.8:1 and 13.3:1. */}
+              <div className="flex w-full items-center justify-between gap-4">
+                <DialogTitle className="text-sm text-zinc-300">
+                  <span className="sr-only">Photo</span> {index + 1} of{' '}
+                  {photos.length}
+                </DialogTitle>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className={buttonStyles}
+                >
+                  Close
+                </button>
+              </div>
+              {/* As large as fits: up to three-quarters of the screen's height,
                 and no wider than the screen less 1rem each side. sizes gives
                 the browser that width, so it downloads a large enough copy.
                 Uncropped: the width follows from the height, or the other way
                 round, by the photo's shape. */}
-            <Image
-              src={photo.src}
-              alt={photo.alt}
-              sizes={`min(100vw - 2rem, 75vh * ${photo.src.width} / ${photo.src.height})`}
-              className="h-auto max-h-[75vh] w-auto max-w-full rounded-xl"
-            />
-            {/* The caption, zinc-300: 10.8:1 and 13.3:1. */}
-            <Description className="max-w-prose text-center text-sm text-zinc-300">
-              {photo.caption}
-            </Description>
-            {/* With one photo there's nowhere to move to. They stop at the
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                sizes={`min(100vw - 2rem, 75vh * ${photo.src.width} / ${photo.src.height})`}
+                className="h-auto max-h-[75vh] w-auto max-w-full rounded-xl"
+              />
+              {/* The caption, zinc-300: 10.8:1 and 13.3:1. */}
+              <Description className="max-w-prose text-center text-sm text-zinc-300">
+                {photo.caption}
+              </Description>
+              {/* With one photo there's nowhere to move to. They stop at the
                 first and last photos rather than wrapping round. */}
-            {photos.length > 1 && (
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  disabled={index === 0}
-                  onClick={() => onShow(index - 1)}
-                  className={buttonStyles}
-                >
-                  Previous photo
-                </button>
-                <button
-                  type="button"
-                  disabled={index === photos.length - 1}
-                  onClick={() => onShow(index + 1)}
-                  className={buttonStyles}
-                >
-                  Next photo
-                </button>
-              </div>
-            )}
-          </DialogPanel>
-        )}
+              {photos.length > 1 && (
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => onShow(index - 1)}
+                    className={buttonStyles}
+                  >
+                    Previous photo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={index === photos.length - 1}
+                    onClick={() => onShow(index + 1)}
+                    className={buttonStyles}
+                  >
+                    Next photo
+                  </button>
+                </div>
+              )}
+            </DialogPanel>
+          )}
+        </div>
       </div>
     </Dialog>
   )
