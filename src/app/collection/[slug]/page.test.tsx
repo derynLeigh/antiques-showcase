@@ -98,6 +98,24 @@ describe('PiecePage', () => {
     expect(screen.getByText('c. 1780')).toBeInTheDocument()
   })
 
+  // The photos come first, and the date and title beneath them introduce the
+  // story, so a visitor sees the piece before reading about it.
+  it('shows the date made and title beneath the photos', async () => {
+    getPiece.mockResolvedValue(connie)
+
+    await renderPiecePage('connie')
+
+    const photos = screen.getAllByRole('img')
+    const lastPhoto = photos[photos.length - 1]
+    const title = screen.getByRole('heading', {
+      level: 1,
+      name: "Lockheed Constellation 'Connie' shop display model",
+    })
+    const made = screen.getByText('1950s')
+    expect(comesAfter(title, lastPhoto)).toBe(true)
+    expect(comesAfter(made, lastPhoto)).toBe(true)
+  })
+
   // The alt text is what screen readers read out in place of each photo.
   it('shows every photo of the piece in order, described by its alt text', async () => {
     getPiece.mockResolvedValue(connie)
