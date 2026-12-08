@@ -78,6 +78,9 @@ export default async function PiecePage({
   return (
     <Container className="mt-16 lg:mt-32">
       <article className="mx-auto max-w-2xl">
+        {/* The photos come first. The date and title beneath them introduce
+            the story. */}
+        <PhotoRow photos={piece.images} />
         <header className="flex flex-col">
           <h1 className="mt-6 text-4xl font-bold tracking-tight text-zinc-800 sm:text-5xl dark:text-zinc-100">
             {piece.title}
@@ -87,7 +90,6 @@ export default async function PiecePage({
             {piece.made}
           </p>
         </header>
-        <PhotoRow photos={piece.images} />
         {facts.length > 0 && (
           <section className="mt-8">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
