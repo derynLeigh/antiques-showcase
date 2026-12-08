@@ -352,6 +352,18 @@ describe('PhotoRow', () => {
     })
   })
 
+  // A large copy of a photo is only downloaded once it's opened, so the
+  // piece page stays light. Until then, the only images are the row's own
+  // copies, one for each photo. Hidden images count too: a browser downloads
+  // an image even when it's hidden.
+  it('has only the row’s copy of each photo until one is opened', () => {
+    render(<PhotoRow photos={photos} />)
+
+    expect(screen.getAllByRole('img', { hidden: true })).toHaveLength(
+      photos.length,
+    )
+  })
+
   // Pressing a photo opens it large, in a dialog over the page. The row's own
   // copy of the photo is still there behind it, so the test looks inside the
   // dialog.
