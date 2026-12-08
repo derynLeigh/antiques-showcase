@@ -11,6 +11,11 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// jsdom doesn't scroll, so it has no scrollIntoView either. This one does
+// nothing, so components that bring an element into view can run. Tests that
+// need to see it called spy on it.
+Element.prototype.scrollIntoView ??= function () {}
+
 afterEach(() => {
   cleanup()
 })

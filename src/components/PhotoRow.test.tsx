@@ -355,18 +355,12 @@ describe('PhotoRow', () => {
   // Only the edge of the next photo peeks in, and a browser doesn't scroll a
   // row to show the rest of a photo that Tab reaches. So the photo asks to be
   // brought fully into view, moving the row no further than it must and the
-  // page not at all. jsdom has no scrollIntoView, so a stand-in records which
-  // element asked, and how.
+  // page not at all. jsdom has no scrollIntoView, so vitest.setup.ts adds one
+  // that does nothing, and a spy records which element asked, and how.
   it('brings a photo fully into view when Tab reaches it', async () => {
     const user = userEvent.setup()
-    const scrollIntoView = vi.fn()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', {
-      value: scrollIntoView,
-      configurable: true,
-    })
-    onTestFinished(() => {
-      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-    })
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    onTestFinished(() => scrollIntoView.mockRestore())
     render(<PhotoRow photos={photos} />)
     await user.tab()
 

@@ -86,6 +86,16 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
             <button
               type="button"
               onClick={() => setOpened(index)}
+              // Only the edge of the next photo peeks in, and a browser
+              // doesn't scroll the row to show the rest of a photo Tab
+              // reaches. This moves the row no further than it must, and the
+              // page not at all.
+              onFocus={(event) =>
+                event.currentTarget.scrollIntoView({
+                  block: 'nearest',
+                  inline: 'nearest',
+                })
+              }
               className="cursor-zoom-in rounded-2xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-teal-700 dark:focus-visible:outline-teal-400"
             >
               <Image
