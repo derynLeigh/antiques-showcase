@@ -41,6 +41,29 @@ describe('PhotoViewer', () => {
     ).toBeInTheDocument()
   })
 
+  // Moving to another photo leaves focus on Previous photo or Next photo, and
+  // a screen reader doesn't reliably read out a dialog's changed name. So the
+  // title the name comes from is a polite live region, read out whole when it
+  // changes: "Photo 3 of 3", not just "3". A title has no role to find it by,
+  // so it's found through the dialog's aria-labelledby.
+  it('reads out the new place when it moves to another photo', () => {
+    render(
+      <PhotoViewer
+        photos={photos}
+        index={1}
+        onShow={() => {}}
+        onClose={() => {}}
+      />,
+    )
+
+    const title = document.getElementById(
+      screen.getByRole('dialog').getAttribute('aria-labelledby') ?? '',
+    )
+
+    expect(title).toHaveAttribute('aria-live', 'polite')
+    expect(title).toHaveAttribute('aria-atomic', 'true')
+  })
+
   // The photo is shown as large as fits: up to three-quarters of the screen's
   // height, leaving room for its place, caption and buttons, and no wider than
   // the screen less 1rem each side. sizes tells the browser that width before
