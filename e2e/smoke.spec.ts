@@ -447,6 +447,26 @@ test.describe('enlarged view', () => {
     })
   })
 
+  // On a narrow phone a large photo is shrunk to the screen's width less 1rem
+  // each side, rather than holding the view open wider than the screen,
+  // which would crop the photo and push Close off the edge. Connie's tail
+  // photo is 1200 by 800, so it's far wider than the screen at full size.
+  test.describe('on a narrow phone', () => {
+    test.use({ viewport: { width: 320, height: 640 } })
+
+    test('fits the photo and Close on screen', async ({ page }) => {
+      await openPhoto(page, connie.photos[1])
+
+      await expectShowing(page, 'Photo 2 of 3', connie.photos[1])
+      await expect(page.getByRole('dialog').getByRole('img')).toBeInViewport({
+        ratio: 1,
+      })
+      await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport({
+        ratio: 1,
+      })
+    })
+  })
+
   // The place, and the buttons' text, sit on the dimmed page.
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
