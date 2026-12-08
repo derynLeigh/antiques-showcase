@@ -22,7 +22,16 @@ export function PhotoViewer({
   const photo = index === undefined ? undefined : photos[index]
 
   return (
-    <Dialog open={photo !== undefined} onClose={onClose}>
+    <Dialog
+      open={photo !== undefined}
+      onClose={onClose}
+      onKeyDown={(event) => {
+        if (index === undefined) return
+        if (event.key === 'ArrowLeft' && index > 0) onShow(index - 1)
+        if (event.key === 'ArrowRight' && index < photos.length - 1)
+          onShow(index + 1)
+      }}
+    >
       {photo && index !== undefined && (
         <>
           <DialogTitle>
@@ -31,6 +40,26 @@ export function PhotoViewer({
           </DialogTitle>
           <Image src={photo.src} alt={photo.alt} />
           <Description>{photo.caption}</Description>
+          {/* With one photo there's nowhere to move to. They stop at the
+              first and last photos rather than wrapping round. */}
+          {photos.length > 1 && (
+            <>
+              <button
+                type="button"
+                disabled={index === 0}
+                onClick={() => onShow(index - 1)}
+              >
+                Previous photo
+              </button>
+              <button
+                type="button"
+                disabled={index === photos.length - 1}
+                onClick={() => onShow(index + 1)}
+              >
+                Next photo
+              </button>
+            </>
+          )}
         </>
       )}
     </Dialog>
