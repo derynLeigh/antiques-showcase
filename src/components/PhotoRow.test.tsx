@@ -112,6 +112,19 @@ describe('PhotoRow', () => {
       ).toBeDisabled()
       expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
     })
+
+    // Scrolling back by hand, not only with Previous photos.
+    it('switches Previous photos off again once scrolled back to it', () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(600)
+
+      scrollRowTo(0)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toBeDisabled()
+    })
   })
 
   describe('at the end of the row', () => {
@@ -129,13 +142,23 @@ describe('PhotoRow', () => {
 
     // On screens with more than one device pixel to a CSS pixel, a row
     // scrolled all the way can stop a fraction of a pixel short of the end.
-    it('counts a row within a pixel of the end as at the end', () => {
+    // A whole pixel short is the furthest that still counts.
+    it('counts a row up to a pixel short of the end as at the end', () => {
       const { scrollRowTo } = fakeRowLayout()
       render(<PhotoRow photos={photos} />)
 
-      scrollRowTo(1199.5)
+      scrollRowTo(1199)
 
       expect(screen.getByRole('button', { name: 'Next photos' })).toBeDisabled()
+    })
+
+    it("doesn't count a row more than a pixel short as at the end", () => {
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+
+      scrollRowTo(1198.5)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
     })
   })
 
