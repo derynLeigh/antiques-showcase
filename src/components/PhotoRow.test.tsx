@@ -162,27 +162,14 @@ describe('PhotoRow', () => {
     })
   })
 
-  // With nothing to scroll to, the buttons would do nothing.
-  describe('with one photo', () => {
-    it('shows no Previous photos or Next photos buttons', () => {
-      render(<PhotoRow photos={photos.slice(0, 1)} />)
-
-      expect(
-        screen.queryByRole('button', { name: 'Previous photos' }),
-      ).not.toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Next photos' }),
-      ).not.toBeInTheDocument()
-    })
-  })
-
-  // Two is the fewest photos with somewhere to scroll to, when they're wider
-  // together than the row.
-  describe('with two photos', () => {
+  // Whether there's anywhere to scroll to depends on the photos' width, not
+  // how many there are: even a single photo, such as a panorama on a phone,
+  // can be wider than the row.
+  describe('when the photos are wider than the row', () => {
     it('shows the Previous photos and Next photos buttons', () => {
       fakeRowLayout({ visibleWidth: 600, fullWidth: 1200 })
 
-      render(<PhotoRow photos={photos.slice(0, 2)} />)
+      render(<PhotoRow photos={photos.slice(0, 1)} />)
 
       expect(
         screen.getByRole('button', { name: 'Previous photos' }),
