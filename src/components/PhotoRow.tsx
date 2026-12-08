@@ -8,8 +8,9 @@ import type { Piece } from '@/lib/piece'
 // A piece's photos, in the curator's order. The first is the main photo,
 // usually the largest thing on screen when the page opens, so it loads
 // straight away, ahead of other images. The rest load as they're scrolled to.
-// sizes matches the article's width (max-w-2xl, 42rem), so a phone downloads a
-// phone-sized copy.
+// Every photo is the same height, 20rem on a phone or tablet and 28rem from
+// 1024px up, so each is as wide as its shape makes it at that height. sizes
+// gives the browser that width, so it downloads a copy no larger than needed.
 export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   const row = useRef<HTMLElement>(null)
   // Where the row is scrolled to. It starts at the start.
@@ -68,7 +69,7 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
             <Image
               src={photo.src}
               alt={photo.alt}
-              sizes="(min-width: 768px) 42rem, 100vw"
+              sizes={`(min-width: 1024px) calc(28rem * ${photo.src.width} / ${photo.src.height}), calc(20rem * ${photo.src.width} / ${photo.src.height})`}
               loading={index === 0 ? 'eager' : 'lazy'}
               fetchPriority={index === 0 ? 'high' : 'auto'}
               className="h-auto w-full rounded-2xl bg-zinc-100 dark:bg-zinc-800"
