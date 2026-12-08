@@ -22,11 +22,10 @@ const photos: Piece['images'] = [
 ]
 
 // jsdom doesn't lay out or scroll the page, so the row is given a visible
-// width of 600 pixels, and its scrollBy is replaced to record how far it's
-// asked to scroll.
-function fakeScrolling(row: HTMLElement) {
+// width, and its scrollBy is replaced to record how far it's asked to scroll.
+function fakeScrolling(row: HTMLElement, { visibleWidth = 600 } = {}) {
   const scrollBy = vi.fn()
-  Object.defineProperty(row, 'clientWidth', { value: 600 })
+  Object.defineProperty(row, 'clientWidth', { value: visibleWidth })
   Object.defineProperty(row, 'scrollBy', { value: scrollBy })
   return scrollBy
 }
@@ -59,15 +58,18 @@ describe('PhotoRow', () => {
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 600 })
   })
 
+  // A different width from the Next test's, so the distance is shown to come
+  // from the row's own width rather than a fixed number.
   it('scrolls back by the width it shows with Previous photos', async () => {
     const user = userEvent.setup()
     render(<PhotoRow photos={photos} />)
     const scrollBy = fakeScrolling(
       screen.getByRole('region', { name: 'Photos' }),
+      { visibleWidth: 450 },
     )
 
     await user.click(screen.getByRole('button', { name: 'Previous photos' }))
 
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -600 })
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: -450 })
   })
 })
