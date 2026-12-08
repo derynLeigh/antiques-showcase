@@ -323,6 +323,22 @@ describe('PhotoRow', () => {
         screen.queryByRole('button', { name: 'Next photos' }),
       ).not.toBeInTheDocument()
     })
+
+    // A browser doesn't always report a scroll when a row changes size. A row
+    // scrolled to the end that then narrows has more to show beyond it, so
+    // Next photos must come back on without waiting for a scroll.
+    it('switches Next photos back on once narrowing leaves more to see', () => {
+      const { scrollRowTo, resizeRowTo } = fakeRowLayout({
+        visibleWidth: 600,
+        fullWidth: 1800,
+      })
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(1200)
+
+      resizeRowTo(450)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toBeEnabled()
+    })
   })
 
   // Once the row has gone there's nothing to measure, so the page stops
