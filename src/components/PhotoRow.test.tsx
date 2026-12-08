@@ -369,6 +369,21 @@ describe('PhotoRow', () => {
       ).toBeInTheDocument()
     })
 
+    // The row shows whichever photo the enlarged view asks for.
+    it('moves on to the next photo with Next photo', async () => {
+      const user = userEvent.setup()
+      render(<PhotoRow photos={photos} />)
+      await user.click(screen.getByRole('button', { name: photos[0].alt }))
+
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('img', {
+          name: photos[1].alt,
+        }),
+      ).toBeInTheDocument()
+    })
+
     // A keyboard user presses Enter on the photo Tab has reached.
     it('opens it with Enter too', async () => {
       const user = userEvent.setup()

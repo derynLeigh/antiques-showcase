@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
 import { PhotoViewer } from '@/components/PhotoViewer'
 import type { Piece } from '@/lib/piece'
@@ -26,7 +27,14 @@ describe('PhotoViewer', () => {
   // Screen readers announce the dialog by its name, so a visitor hears which
   // photo of how many is open. The photo itself is announced by its alt text.
   it("is a dialog named by the photo's place among the photos", () => {
-    render(<PhotoViewer photos={photos} index={1} onClose={() => {}} />)
+    render(
+      <PhotoViewer
+        photos={photos}
+        index={1}
+        onShow={() => {}}
+        onClose={() => {}}
+      />,
+    )
 
     expect(
       screen.getByRole('dialog', { name: 'Photo 2 of 3' }),
@@ -37,11 +45,182 @@ describe('PhotoViewer', () => {
   // read it after the name.
   describe('with a caption', () => {
     it('shows the caption as its description', () => {
-      render(<PhotoViewer photos={photos} index={1} onClose={() => {}} />)
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
 
       expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
         'The triple tail was the Constellation’s signature.',
       )
+    })
+  })
+
+  // The viewer doesn't decide which photo is open: it asks for the one to
+  // show, with onShow, and whatever opened it shows that one.
+  describe('between the first and last photos', () => {
+    it('asks for the next photo with Next photo', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      expect(onShow).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('asks for the previous photo with Previous photo', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Previous photo' }))
+
+      expect(onShow).toHaveBeenCalledExactlyOnceWith(0)
+    })
+
+    it('asks for the next photo with the right arrow key', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.keyboard('{ArrowRight}')
+
+      expect(onShow).toHaveBeenCalledExactlyOnceWith(2)
+    })
+
+    it('asks for the previous photo with the left arrow key', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.keyboard('{ArrowLeft}')
+
+      expect(onShow).toHaveBeenCalledExactlyOnceWith(0)
+    })
+  })
+
+  // It stops at the ends rather than wrapping round, as the row does.
+  describe('on the first photo', () => {
+    it('switches off Previous photo, leaving Next photo on', () => {
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={0}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photo' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled()
+    })
+
+    it('does nothing with the left arrow key', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={0}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.keyboard('{ArrowLeft}')
+
+      expect(onShow).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('on the last photo', () => {
+    it('switches off Next photo, leaving Previous photo on', () => {
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={2}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(screen.getByRole('button', { name: 'Next photo' })).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Previous photo' }),
+      ).toBeEnabled()
+    })
+
+    it('does nothing with the right arrow key', async () => {
+      const user = userEvent.setup()
+      const onShow = vi.fn()
+      render(
+        <PhotoViewer
+          photos={photos}
+          index={2}
+          onShow={onShow}
+          onClose={() => {}}
+        />,
+      )
+
+      await user.keyboard('{ArrowRight}')
+
+      expect(onShow).not.toHaveBeenCalled()
+    })
+  })
+
+  // With one photo there's nowhere to move to.
+  describe('with one photo', () => {
+    it('shows no Previous photo or Next photo buttons', () => {
+      render(
+        <PhotoViewer
+          photos={photos.slice(0, 1)}
+          index={0}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(
+        screen.queryByRole('button', { name: 'Previous photo' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next photo' }),
+      ).not.toBeInTheDocument()
     })
   })
 })

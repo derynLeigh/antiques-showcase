@@ -4,16 +4,19 @@ import Image from 'next/image'
 import type { Piece } from '@/lib/piece'
 
 // A piece's photo shown large, in a dialog over the page. Open while index
-// points at one of the photos; onClose is called when the visitor closes it.
+// points at one of the photos. onShow is called with the photo to show
+// instead, and onClose when the visitor closes it.
 // The dialog is named by the photo's place, such as "Photo 2 of 4", with
 // "Photo" for screen readers only, and described by its caption.
 export function PhotoViewer({
   photos,
   index,
+  onShow,
   onClose,
 }: {
   photos: Piece['images']
   index: number | undefined
+  onShow: (index: number) => void
   onClose: () => void
 }) {
   const photo = index === undefined ? undefined : photos[index]
