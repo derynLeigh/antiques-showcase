@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 
 import type { Piece } from '@/lib/piece'
 
@@ -12,11 +12,26 @@ import type { Piece } from '@/lib/piece'
 // phone-sized copy.
 export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   const row = useRef<HTMLElement>(null)
+  // Where the row is scrolled to. It starts at the start.
+  const [ends, setEnds] = useState({ atStart: true, atEnd: false })
 
   // A whole visible width at a time: 1 for on, -1 for back.
   function scrollRow(direction: 1 | -1) {
     const element = row.current
     if (element) element.scrollBy({ left: direction * element.clientWidth })
+  }
+
+  // Within a pixel of the end counts as the end: on screens with more than one
+  // device pixel to a CSS pixel, a row scrolled all the way can stop a
+  // fraction of a pixel short.
+  function updateEnds() {
+    const element = row.current
+    if (!element) return
+    setEnds({
+      atStart: element.scrollLeft <= 0,
+      atEnd:
+        element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
+    })
   }
 
   return (
@@ -27,6 +42,7 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
         ref={row}
         aria-label="Photos"
         tabIndex={0}
+        onScroll={updateEnds}
         className="mt-8 space-y-8"
       >
         {photos.map((photo, index) => (
@@ -51,10 +67,18 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
       {/* With one photo there's nothing to scroll to. */}
       {photos.length > 1 && (
         <>
-          <button type="button" onClick={() => scrollRow(-1)}>
+          <button
+            type="button"
+            disabled={ends.atStart}
+            onClick={() => scrollRow(-1)}
+          >
             Previous photos
           </button>
-          <button type="button" onClick={() => scrollRow(1)}>
+          <button
+            type="button"
+            disabled={ends.atEnd}
+            onClick={() => scrollRow(1)}
+          >
             Next photos
           </button>
         </>
