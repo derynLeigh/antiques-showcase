@@ -182,19 +182,45 @@ Notes: nothing reads `AppContext` since `ArticleLayout` was removed. Keep it if 
 
 Replaces the template's `ArticleLayout`, which was removed in BOB-46. Built test-first in BOB-8, with `@/lib/pieces` and `next/navigation` mocked.
 
-| Behaviour                                                                                          | Kind                | Level                           |
-| -------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------- |
-| Shows the title as the level-1 heading, and when it was made exactly as written                    | Drive: done (BOB-8) | Component                       |
-| An unknown slug shows the not-found page                                                           | Drive: done (BOB-8) | Component                       |
-| One page per piece is built ahead of time, and no others (`generateStaticParams`, `dynamicParams`) | Drive: done (BOB-8) | Component, plus the smoke build |
-| Tab title, description and link preview tags from the piece                                        | Drive: done (BOB-8) | Component, plus the smoke build |
-| Photos                                                                                             | **Drive** (BOB-19)  | Component                       |
-| Key facts                                                                                          | **Drive** (BOB-21)  | Component                       |
-| The story, rendered inside `Prose`                                                                 | **Drive** (BOB-35)  | Component                       |
-| Link preview photo                                                                                 | **Drive** (BOB-24)  | Component                       |
-| Offer button                                                                                       | **Drive**           | Component                       |
+| Behaviour                                                                                          | Kind                 | Level                           |
+| -------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------- |
+| Shows the title as the level-1 heading, and when it was made exactly as written                    | Drive: done (BOB-8)  | Component                       |
+| An unknown slug shows the not-found page                                                           | Drive: done (BOB-8)  | Component                       |
+| One page per piece is built ahead of time, and no others (`generateStaticParams`, `dynamicParams`) | Drive: done (BOB-8)  | Component, plus the smoke build |
+| Tab title, description and link preview tags from the piece                                        | Drive: done (BOB-8)  | Component, plus the smoke build |
+| Photos                                                                                             | **Drive** (BOB-19)   | Component                       |
+| The photos come first, in a `PhotoRow`, with the date made and title beneath them (BOB-56)         | Drive: done (BOB-56) | Component                       |
+| Key facts                                                                                          | **Drive** (BOB-21)   | Component                       |
+| The story, rendered inside `Prose`                                                                 | **Drive** (BOB-35)   | Component                       |
+| Link preview photo                                                                                 | **Drive** (BOB-24)   | Component                       |
+| Offer button                                                                                       | **Drive**            | Component                       |
 
 This is where most of the showcase's new behaviour is test-driven.
+
+### `PhotoRow` (`src/components/PhotoRow.tsx`)
+
+What it does: a piece's photos in one row, in the curator's order, that scrolls sideways. Built test-first in BOB-56. The row spans the white panel; the text below it keeps to the reading width. Every photo is the same height (16rem on a phone, so the next photo peeks in, 20rem from 640px and 28rem from 1024px) and as wide as its shape makes it. Previous photos and Next photos buttons move it a whole visible width at a time. The photos become buttons that open an enlarged view in BOB-57.
+
+| Behaviour                                                                                              | Kind                 | Level                           |
+| ------------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------- |
+| Is a region named Photos that Tab reaches, so keyboard users can scroll it with the arrow keys         | Drive: done (BOB-56) | Component, plus end-to-end      |
+| Next photos and Previous photos scroll it on or back by the width it shows                             | Drive: done (BOB-56) | Component, plus end-to-end      |
+| Previous photos is switched off at the start, and Next photos at the end, or up to a pixel short of it | Drive: done (BOB-56) | Component                       |
+| Shows the buttons only when the photos are wider together than the row, however many there are         | Drive: done (BOB-56) | Component                       |
+| Measures the row again when it changes size, and stops watching once it's taken off the page           | Drive: done (BOB-56) | Component                       |
+| The buttons are in the page as built, before the row is measured, so they don't pop in                 | Test (BOB-56)        | End-to-end, with JavaScript off |
+| Each photo's `sizes` is its width at the row's height, from its shape                                  | Drive: done (BOB-56) | Component                       |
+| The first photo loads straight away with high priority, and the rest as they near view                 | Test (BOB-56)        | Component, plus end-to-end      |
+| The mouse wheel scrolls the page, not the row                                                          | Test (BOB-56)        | End-to-end                      |
+| The date and title beneath it have 4.5:1 contrast in light and dark mode                               | Test (BOB-56)        | End-to-end                      |
+| Snap points, smooth scrolling, heights and button styles                                               | Skip                 |                                 |
+
+Notes:
+
+- jsdom doesn't lay out or scroll, so the component tests fake the row's widths, scroll position, `scrollBy` and `ResizeObserver` with `fakeRowLayout` in `PhotoRow.test.tsx`.
+- In the browser tests, a click or wheel turn does nothing until React has taken over the page, so those tests wait for it with `waitForReact` in `e2e/smoke.spec.ts`.
+- The Connie fixture has three photos so its row overflows in both test browsers.
+- Contrast, measured from Tailwind v4's values: the buttons' text is 10.5:1 (zinc-700 on white) and 12.0:1 (zinc-300 on zinc-900); their edges are 4.8:1 and 3.7:1 (zinc-500); the focus outlines are 5.4:1 (teal-700) and 9.5:1 (teal-400).
 
 ---
 
@@ -255,6 +281,7 @@ Maps an `Image` component into MDX. **Skip**; it's covered when a piece page ren
 - **`@/lib/pieces`:** pages mock it with `vi.hoisted`, so tests choose the pieces they get.
 - **`next-themes`:** mock `useTheme` to assert `setTheme` calls.
 - **`window.matchMedia`:** jsdom doesn't implement it, so it needs a small stub in `vitest.setup.ts`.
+- **`ResizeObserver`:** jsdom doesn't implement it either. `vitest.setup.ts` adds one that never reports a change, so components that watch their size can render. `PhotoRow`'s tests swap in one they control.
 - **Static images:** in Next, `import avatar from './avatar.jpg'` gives an object with width and height; under Vitest it's a plain string. The `staticImageImports` plugin in `vitest.config.mts` returns `{ src, width, height }` for image imports instead.
 - **MDX:** `@mdx-js/rollup` in `vitest.config.mts` compiles the fixture pieces, so the MDX source is tested against real files.
 - **Time:** `vi.setSystemTime` for anything showing the current year.
