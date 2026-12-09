@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PhotoViewer } from '@/components/PhotoViewer'
@@ -298,6 +299,47 @@ describe('PhotoViewer', () => {
         expect(
           screen.getByRole('button', { name: 'Previous photo' }),
         ).toHaveFocus()
+      })
+    })
+
+    // With two photos, one press goes from one end to the other, so the
+    // other button is still switched off when the press is handled. Focus
+    // can only move to it once it's back on. The photo shown is kept in
+    // state, as the row keeps it, so the viewer redraws as it would on the
+    // page.
+    describe('with only two photos', () => {
+      const twoPhotos = photos.slice(0, 2)
+
+      function TwoPhotoViewer({ start }: { start: number }) {
+        const [index, setIndex] = useState(start)
+        return (
+          <PhotoViewer
+            photos={twoPhotos}
+            index={index}
+            onShow={setIndex}
+            onClose={() => {}}
+          />
+        )
+      }
+
+      it('moves focus to Previous photo once Next photo reaches the last photo', async () => {
+        const user = userEvent.setup()
+        render(<TwoPhotoViewer start={0} />)
+
+        await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+        expect(
+          screen.getByRole('button', { name: 'Previous photo' }),
+        ).toHaveFocus()
+      })
+
+      it('moves focus to Next photo once Previous photo reaches the first photo', async () => {
+        const user = userEvent.setup()
+        render(<TwoPhotoViewer start={1} />)
+
+        await user.click(screen.getByRole('button', { name: 'Previous photo' }))
+
+        expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
       })
     })
   })

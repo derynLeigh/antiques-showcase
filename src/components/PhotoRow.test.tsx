@@ -294,6 +294,40 @@ describe('PhotoRow', () => {
 
       expect(screen.getByRole('button', { name: 'Next photos' })).toHaveFocus()
     })
+
+    // On a wide screen, one press can scroll a short row from one end to the
+    // other, so the other button is still switched off when the row gets
+    // there. Focus can only move to it once it's back on.
+    describe('in one press', () => {
+      it('moves focus to Previous photos once Next photos reaches the end', async () => {
+        const user = userEvent.setup()
+        const { scrollRowTo } = fakeRowLayout({ fullWidth: 1200 })
+        render(<PhotoRow photos={photos} />)
+        await user.click(screen.getByRole('button', { name: 'Next photos' }))
+
+        scrollRowTo(600)
+
+        expect(
+          screen.getByRole('button', { name: 'Previous photos' }),
+        ).toHaveFocus()
+      })
+
+      it('moves focus to Next photos once Previous photos reaches the start', async () => {
+        const user = userEvent.setup()
+        const { scrollRowTo } = fakeRowLayout({ fullWidth: 1200 })
+        render(<PhotoRow photos={photos} />)
+        scrollRowTo(600)
+        await user.click(
+          screen.getByRole('button', { name: 'Previous photos' }),
+        )
+
+        scrollRowTo(0)
+
+        expect(
+          screen.getByRole('button', { name: 'Next photos' }),
+        ).toHaveFocus()
+      })
+    })
   })
 
   // Focus only moves to rescue it from a button that has just switched off.
