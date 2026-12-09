@@ -296,6 +296,66 @@ describe('PhotoRow', () => {
     })
   })
 
+  // Focus only moves to rescue it from a button that has just switched off.
+  // Scrolling the row by touch or trackpad, or short of an end, leaves it
+  // where it is. Each test starts part way along, so both buttons are on and
+  // focus could wrongly move to either.
+  describe('when the row reaches an end some other way', () => {
+    it('leaves focus on a photo when the row is scrolled to the end by hand', async () => {
+      const user = userEvent.setup()
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(600)
+      await user.tab()
+
+      scrollRowTo(1200)
+
+      expect(screen.getByRole('button', { name: photos[0].alt })).toHaveFocus()
+    })
+
+    it('leaves focus on a photo when the row is scrolled back to the start by hand', async () => {
+      const user = userEvent.setup()
+      const { scrollRowTo } = fakeRowLayout()
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(600)
+      await user.tab()
+
+      scrollRowTo(0)
+
+      expect(screen.getByRole('button', { name: photos[0].alt })).toHaveFocus()
+    })
+  })
+
+  // Short of an end, the button pressed stays on, so focus stays with it. A
+  // row four screens wide leaves room to move without reaching either end.
+  describe('when a button moves the row short of an end', () => {
+    it('leaves focus on Next photos', async () => {
+      const user = userEvent.setup()
+      const { scrollRowTo } = fakeRowLayout({ fullWidth: 2400 })
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(600)
+      await user.click(screen.getByRole('button', { name: 'Next photos' }))
+
+      scrollRowTo(1200)
+
+      expect(screen.getByRole('button', { name: 'Next photos' })).toHaveFocus()
+    })
+
+    it('leaves focus on Previous photos', async () => {
+      const user = userEvent.setup()
+      const { scrollRowTo } = fakeRowLayout({ fullWidth: 2400 })
+      render(<PhotoRow photos={photos} />)
+      scrollRowTo(1200)
+      await user.click(screen.getByRole('button', { name: 'Previous photos' }))
+
+      scrollRowTo(600)
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photos' }),
+      ).toHaveFocus()
+    })
+  })
+
   // Whether there's anywhere to scroll to depends on the photos' width, not
   // how many there are: even a single photo, such as a panorama on a phone,
   // can be wider than the row.
