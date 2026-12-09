@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { PhotoViewer } from '@/components/PhotoViewer'
 import type { Piece } from '@/lib/piece'
@@ -59,14 +60,20 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
     const atStart = element.scrollLeft <= 0
     const atEnd =
       element.scrollLeft + element.clientWidth >= element.scrollWidth - 1
-    setEnds({ atStart, atEnd })
     // Reaching an end switches off the button that leads further, which
     // would drop focus if it had it, so focus moves to the other button and
-    // the visitor can carry on back.
+    // the visitor can carry on back. One press can go from end to end, so
+    // the other button is switched on first, or it couldn't take focus.
     const focused = document.activeElement
-    if (atStart && focused === previousButton.current)
-      nextButton.current?.focus()
-    if (atEnd && focused === nextButton.current) previousButton.current?.focus()
+    const other =
+      atStart && focused === previousButton.current
+        ? nextButton.current
+        : atEnd && focused === nextButton.current
+          ? previousButton.current
+          : null
+    if (!other) return setEnds({ atStart, atEnd })
+    flushSync(() => setEnds({ atStart, atEnd }))
+    other.focus()
   }
 
   return (

@@ -7,6 +7,7 @@ import {
 } from '@headlessui/react'
 import Image from 'next/image'
 import { useRef } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { Piece } from '@/lib/piece'
 
@@ -34,8 +35,10 @@ export function PhotoViewer({
   // the button that leads further, which would drop focus if it had it, so
   // focus moves to the other button and the visitor can carry on back.
   function show(other: number) {
-    onShow(other)
+    // One press can go from end to end, so the other button is switched on
+    // before focus moves to it.
     const focused = document.activeElement
+    flushSync(() => onShow(other))
     if (other === 0 && focused === previousButton.current)
       nextButton.current?.focus()
     if (other === photos.length - 1 && focused === nextButton.current)
