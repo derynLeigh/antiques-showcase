@@ -239,28 +239,66 @@ describe('PhotoViewer', () => {
     })
 
     // Short of the end, the button pressed stays on, so focus stays with it.
-    it('leaves focus on Next photo while there are more photos', async () => {
-      const user = userEvent.setup()
-      const { rerender } = render(
-        <PhotoViewer
-          photos={photos}
-          index={0}
-          onShow={() => {}}
-          onClose={() => {}}
-        />,
-      )
-      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+    // Four photos, starting in the middle, so the other button is on too and
+    // focus could wrongly move to it.
+    describe('short of the end', () => {
+      const fourPhotos: Piece['images'] = [
+        ...photos,
+        {
+          src: { src: '/connie-box.jpg', width: 100, height: 100 },
+          alt: 'The model’s original shop display box',
+        },
+      ]
 
-      rerender(
-        <PhotoViewer
-          photos={photos}
-          index={1}
-          onShow={() => {}}
-          onClose={() => {}}
-        />,
-      )
+      it('leaves focus on Next photo', async () => {
+        const user = userEvent.setup()
+        const { rerender } = render(
+          <PhotoViewer
+            photos={fourPhotos}
+            index={1}
+            onShow={() => {}}
+            onClose={() => {}}
+          />,
+        )
+        await user.click(screen.getByRole('button', { name: 'Next photo' }))
 
-      expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
+        rerender(
+          <PhotoViewer
+            photos={fourPhotos}
+            index={2}
+            onShow={() => {}}
+            onClose={() => {}}
+          />,
+        )
+
+        expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
+      })
+
+      it('leaves focus on Previous photo', async () => {
+        const user = userEvent.setup()
+        const { rerender } = render(
+          <PhotoViewer
+            photos={fourPhotos}
+            index={2}
+            onShow={() => {}}
+            onClose={() => {}}
+          />,
+        )
+        await user.click(screen.getByRole('button', { name: 'Previous photo' }))
+
+        rerender(
+          <PhotoViewer
+            photos={fourPhotos}
+            index={1}
+            onShow={() => {}}
+            onClose={() => {}}
+          />,
+        )
+
+        expect(
+          screen.getByRole('button', { name: 'Previous photo' }),
+        ).toHaveFocus()
+      })
     })
   })
 
