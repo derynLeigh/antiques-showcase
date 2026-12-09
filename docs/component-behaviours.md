@@ -201,23 +201,24 @@ This is where most of the showcase's new behaviour is test-driven.
 
 What it does: a piece's photos in one row, in the curator's order, that scrolls sideways. Built test-first in BOB-56. The row spans the white panel; the text below it keeps to the reading width. Every photo is the same height (16rem on a phone, so the next photo peeks in, 20rem from 640px and 28rem from 1024px) and as wide as its shape makes it. Previous photos and Next photos buttons move it a whole visible width at a time. Each photo is a button that opens it in the enlarged view, `PhotoViewer` (BOB-57).
 
-| Behaviour                                                                                              | Kind                 | Level                           |
-| ------------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------- |
-| Is a region named Photos                                                                               | Drive: done (BOB-56) | Component                       |
-| Each photo is a button named by its alt text, and Tab moves from photo to photo                        | Drive: done (BOB-57) | Component, plus end-to-end      |
-| A photo Tab reaches is brought fully into view, moving the row no further than it must                 | Drive: done (BOB-57) | Component                       |
-| Pressing a photo, or Enter on it, opens it in `PhotoViewer`; closing returns focus to that photo       | Drive: done (BOB-57) | Component, plus end-to-end      |
-| Only the row's copy of each photo is in the page until one is opened                                   | Test (BOB-57)        | Component                       |
-| Next photos and Previous photos scroll it on or back by the width it shows                             | Drive: done (BOB-56) | Component, plus end-to-end      |
-| Previous photos is switched off at the start, and Next photos at the end, or up to a pixel short of it | Drive: done (BOB-56) | Component                       |
-| Shows the buttons only when the photos are wider together than the row, however many there are         | Drive: done (BOB-56) | Component                       |
-| Measures the row again when it changes size, and stops watching once it's taken off the page           | Drive: done (BOB-56) | Component                       |
-| The buttons are in the page as built, before the row is measured, so they don't pop in                 | Test (BOB-56)        | End-to-end, with JavaScript off |
-| Each photo's `sizes` is its width at the row's height, from its shape                                  | Drive: done (BOB-56) | Component                       |
-| The first photo loads straight away with high priority, and the rest as they near view                 | Test (BOB-56)        | Component, plus end-to-end      |
-| The mouse wheel scrolls the page, not the row                                                          | Test (BOB-56)        | End-to-end                      |
-| The date and title beneath it have 4.5:1 contrast in light and dark mode                               | Test (BOB-56)        | End-to-end                      |
-| Snap points, smooth scrolling, heights and button styles                                               | Skip                 |                                 |
+| Behaviour                                                                                                                                                                                                | Kind                 | Level                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------ |
+| Is a region named Photos                                                                                                                                                                                 | Drive: done (BOB-56) | Component                            |
+| Each photo is a button named by its alt text, and Tab moves from photo to photo                                                                                                                          | Drive: done (BOB-57) | Component, plus end-to-end           |
+| A photo Tab reaches is brought fully into view, moving the row no further than it must                                                                                                                   | Drive: done (BOB-57) | Component                            |
+| Pressing a photo, or Enter on it, opens it in `PhotoViewer`; closing returns focus to that photo                                                                                                         | Drive: done (BOB-57) | Component, plus end-to-end           |
+| Only the row's copy of each photo is in the page until one is opened                                                                                                                                     | Test (BOB-57)        | Component                            |
+| Next photos and Previous photos scroll it on or back by the width it shows                                                                                                                               | Drive: done (BOB-56) | Component, plus end-to-end           |
+| Previous photos is switched off at the start, and Next photos at the end, or up to a pixel short of it                                                                                                   | Drive: done (BOB-56) | Component                            |
+| When Previous photos or Next photos brings the row to an end, focus moves to the other button, even when one press goes from end to end. Scrolling by hand, or short of an end, leaves focus where it is | Drive: done (BOB-59) | Component, plus end-to-end in Chrome |
+| Shows the buttons only when the photos are wider together than the row, however many there are                                                                                                           | Drive: done (BOB-56) | Component                            |
+| Measures the row again when it changes size, and stops watching once it's taken off the page                                                                                                             | Drive: done (BOB-56) | Component                            |
+| The buttons are in the page as built, before the row is measured, so they don't pop in                                                                                                                   | Test (BOB-56)        | End-to-end, with JavaScript off      |
+| Each photo's `sizes` is its width at the row's height, from its shape                                                                                                                                    | Drive: done (BOB-56) | Component                            |
+| The first photo loads straight away with high priority, and the rest as they near view                                                                                                                   | Test (BOB-56)        | Component, plus end-to-end           |
+| The mouse wheel scrolls the page, not the row                                                                                                                                                            | Test (BOB-56)        | End-to-end                           |
+| The date and title beneath it have 4.5:1 contrast in light and dark mode                                                                                                                                 | Test (BOB-56)        | End-to-end                           |
+| Snap points, smooth scrolling, heights and button styles                                                                                                                                                 | Skip                 |                                      |
 
 Notes:
 
@@ -226,29 +227,32 @@ Notes:
 - The Connie fixture has three photos so its row overflows in both test browsers.
 - Contrast, measured from Tailwind v4's values: the buttons' text is 10.5:1 (zinc-700 on white) and 12.0:1 (zinc-300 on zinc-900); their edges are 4.8:1 and 3.7:1 (zinc-500); the focus outlines, now on each photo, are 5.4:1 (teal-700) and 9.5:1 (teal-400).
 - The row has 4px of padding, taken back by a negative margin, so a scrolling row doesn't clip its photos' focus outlines.
+- A browser drops focus from a button that switches itself off, sending a keyboard user back to the top of the page. So when the row reaches an end with focus on the button that leads further, `updateEnds` moves focus to the other button (BOB-59). It does so as the row scrolls, not in an effect, since by the time an effect runs the focus has already gone. One press can scroll a short row from end to end, while the other button is still switched off and can't take focus, so `flushSync` switches it on first. That happens only when focus has to move, because `updateEnds` also runs in the measuring effect, where React doesn't allow `flushSync`.
 
 ### `PhotoViewer` (`src/components/PhotoViewer.tsx`)
 
 What it does: the enlarged view of a piece's photo, in a Headless UI `Dialog` over a dimmed page. Built test-first in BOB-57. It's controlled: `PhotoRow` says which photo is open (`index`), and the viewer asks for another with `onShow` and to close with `onClose`. The photo is uncropped, up to 75vh tall and no wider than the screen less 1rem each side, with its place above it, its caption below, then Previous photo and Next photo.
 
-| Behaviour                                                                                        | Kind                 | Level                      |
-| ------------------------------------------------------------------------------------------------ | -------------------- | -------------------------- |
-| Is a dialog named by the photo's place, such as "Photo 2 of 4" ("Photo" for screen readers only) | Drive: done (BOB-57) | Component                  |
-| Shows the caption as the dialog's description                                                    | Drive: done (BOB-57) | Component                  |
-| The photo's `sizes` fits it to the screen, from its shape                                        | Drive: done (BOB-57) | Component                  |
-| Previous photo, Next photo and the arrow keys ask for the photo before or after                  | Drive: done (BOB-57) | Component, plus end-to-end |
-| Stops at the first and last photos rather than wrapping round; no buttons with one photo         | Drive: done (BOB-57) | Component                  |
-| Close and Esc ask to close it                                                                    | Drive: done (BOB-57) | Component, plus end-to-end |
-| A click on the dimmed page outside the photo closes it                                           | Test (BOB-57)        | End-to-end                 |
-| Focus stays inside while it's open, and the page behind doesn't scroll                           | Test (BOB-57)        | End-to-end, Chrome only    |
-| Its place and buttons have 4.5:1 contrast against the dimmed page, in light and dark mode        | Test (BOB-57)        | End-to-end                 |
-| Backdrop, layout and button styles                                                               | Skip                 |                            |
+| Behaviour                                                                                                                                                                                                                                      | Kind                 | Level                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------ |
+| Is a dialog named by the photo's place, such as "Photo 2 of 4" ("Photo" for screen readers only)                                                                                                                                               | Drive: done (BOB-57) | Component                            |
+| Shows the caption as the dialog's description                                                                                                                                                                                                  | Drive: done (BOB-57) | Component                            |
+| The photo's `sizes` fits it to the screen, from its shape                                                                                                                                                                                      | Drive: done (BOB-57) | Component                            |
+| Previous photo, Next photo and the arrow keys ask for the photo before or after                                                                                                                                                                | Drive: done (BOB-57) | Component, plus end-to-end           |
+| Stops at the first and last photos rather than wrapping round; no buttons with one photo                                                                                                                                                       | Drive: done (BOB-57) | Component                            |
+| When Previous photo, Next photo or an arrow key reaches the first or last photo with focus on the button that switches off, focus moves to the other button, even with only two photos. Focus on Close, or short of the end, stays where it is | Drive: done (BOB-59) | Component, plus end-to-end in Chrome |
+| Close and Esc ask to close it                                                                                                                                                                                                                  | Drive: done (BOB-57) | Component, plus end-to-end           |
+| A click on the dimmed page outside the photo closes it                                                                                                                                                                                         | Test (BOB-57)        | End-to-end                           |
+| Focus stays inside while it's open, and the page behind doesn't scroll                                                                                                                                                                         | Test (BOB-57)        | End-to-end, Chrome only              |
+| Its place and buttons have 4.5:1 contrast against the dimmed page, in light and dark mode                                                                                                                                                      | Test (BOB-57)        | End-to-end                           |
+| Backdrop, layout and button styles                                                                                                                                                                                                             | Skip                 |                                      |
 
 Notes:
 
 - Headless UI provides moving focus into the dialog, keeping it there, returning it on close, closing on Esc or a click outside the `DialogPanel`, and locking the page's scroll. The tests check the results rather than how.
 - The dialog's own box has no size, since everything in it is fixed in place, so the browser tests check that its photo is visible (`expectShowing` in `e2e/smoke.spec.ts`).
 - Safari's Tab skips buttons unless the visitor turns on Press Tab to highlight each item, so the Tab-based browser tests run in Chrome only.
+- As in `PhotoRow`, reaching the first or last photo moves focus off the button that switches itself off (BOB-59). `show` does it in the click or key handler, and `flushSync` has `onShow` redraw first, so with two photos the other button is on before focus moves to it. The tests for two photos keep the open photo in state, as `PhotoRow` does, so the viewer redraws as it would on the page.
 - Contrast against the dimmed page, zinc-950 at 90% (rgb(34, 34, 36) over the white panel, rgb(11, 11, 13) over zinc-900): button text zinc-100, 14.5:1 and 17.9:1; place and caption zinc-300, 10.8:1 and 13.3:1; button edges zinc-400, 6.1:1 and 7.5:1; focus outline teal-400, 8.6:1 and 10.6:1.
 
 ---
