@@ -15,6 +15,8 @@ import type { Piece } from '@/lib/piece'
 // downloads a copy no larger than needed.
 export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   const row = useRef<HTMLElement>(null)
+  const previousButton = useRef<HTMLButtonElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
   // Where the row is scrolled to. It starts at the start.
   const [ends, setEnds] = useState({ atStart: true, atEnd: false })
   // Whether the photos are wider together than the row, so there's somewhere
@@ -54,11 +56,17 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
   function updateEnds() {
     const element = row.current
     if (!element) return
-    setEnds({
-      atStart: element.scrollLeft <= 0,
-      atEnd:
-        element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-    })
+    const atStart = element.scrollLeft <= 0
+    const atEnd =
+      element.scrollLeft + element.clientWidth >= element.scrollWidth - 1
+    setEnds({ atStart, atEnd })
+    // Reaching an end switches off the button that leads further, which
+    // would drop focus if it had it, so focus moves to the other button and
+    // the visitor can carry on back.
+    const focused = document.activeElement
+    if (atStart && focused === previousButton.current)
+      nextButton.current?.focus()
+    if (atEnd && focused === nextButton.current) previousButton.current?.focus()
   }
 
   return (
@@ -127,6 +135,7 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
         <div className="mt-4 flex justify-end gap-3">
           <button
             type="button"
+            ref={previousButton}
             disabled={ends.atStart}
             onClick={() => scrollRow(-1)}
             className={buttonStyles}
@@ -136,6 +145,7 @@ export function PhotoRow({ photos }: { photos: Piece['images'] }) {
           </button>
           <button
             type="button"
+            ref={nextButton}
             disabled={ends.atEnd}
             onClick={() => scrollRow(1)}
             className={buttonStyles}
