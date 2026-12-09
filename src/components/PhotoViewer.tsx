@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from '@headlessui/react'
 import Image from 'next/image'
+import { useRef } from 'react'
 
 import type { Piece } from '@/lib/piece'
 
@@ -26,6 +27,8 @@ export function PhotoViewer({
   onClose: () => void
 }) {
   const photo = index === undefined ? undefined : photos[index]
+  const previousButton = useRef<HTMLButtonElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
 
   return (
     <Dialog
@@ -95,7 +98,13 @@ export function PhotoViewer({
                   <button
                     type="button"
                     disabled={index === 0}
-                    onClick={() => onShow(index - 1)}
+                    ref={previousButton}
+                    onClick={() => {
+                      onShow(index - 1)
+                      // Reaching the first photo switches this button off,
+                      // which would drop focus, so it moves to Next photo.
+                      if (index - 1 === 0) nextButton.current?.focus()
+                    }}
                     className={buttonStyles}
                   >
                     Previous photo
@@ -103,7 +112,14 @@ export function PhotoViewer({
                   <button
                     type="button"
                     disabled={index === photos.length - 1}
-                    onClick={() => onShow(index + 1)}
+                    ref={nextButton}
+                    onClick={() => {
+                      onShow(index + 1)
+                      // Reaching the last photo switches this button off,
+                      // which would drop focus, so it moves to Previous photo.
+                      if (index + 1 === photos.length - 1)
+                        previousButton.current?.focus()
+                    }}
                     className={buttonStyles}
                   >
                     Next photo
