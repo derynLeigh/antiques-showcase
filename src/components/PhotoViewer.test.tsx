@@ -359,8 +359,9 @@ describe('PhotoViewer', () => {
       expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
     })
 
-    // Focus on neither button isn't dropped, so it stays where it is.
-    it('leaves focus on Close', async () => {
+    // Focus on neither button isn't dropped, so it stays where it is, at
+    // either end.
+    it('leaves focus on Close at the last photo', async () => {
       const user = userEvent.setup()
       const { rerender } = render(
         <PhotoViewer
@@ -377,6 +378,31 @@ describe('PhotoViewer', () => {
         <PhotoViewer
           photos={photos}
           index={2}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    })
+
+    it('leaves focus on Close at the first photo', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      act(() => screen.getByRole('button', { name: 'Close' }).focus())
+      await user.keyboard('{ArrowLeft}')
+
+      rerender(
+        <PhotoViewer
+          photos={photos}
+          index={0}
           onShow={() => {}}
           onClose={() => {}}
         />,
