@@ -30,15 +30,27 @@ export function PhotoViewer({
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
 
+  // Asks for another photo. Reaching the first or last photo switches off
+  // the button that leads further, which would drop focus if it had it, so
+  // focus moves to the other button and the visitor can carry on back.
+  function show(other: number) {
+    onShow(other)
+    const focused = document.activeElement
+    if (other === 0 && focused === previousButton.current)
+      nextButton.current?.focus()
+    if (other === photos.length - 1 && focused === nextButton.current)
+      previousButton.current?.focus()
+  }
+
   return (
     <Dialog
       open={photo !== undefined}
       onClose={onClose}
       onKeyDown={(event) => {
         if (index === undefined) return
-        if (event.key === 'ArrowLeft' && index > 0) onShow(index - 1)
+        if (event.key === 'ArrowLeft' && index > 0) show(index - 1)
         if (event.key === 'ArrowRight' && index < photos.length - 1)
-          onShow(index + 1)
+          show(index + 1)
       }}
       className="relative z-50"
     >
@@ -99,12 +111,7 @@ export function PhotoViewer({
                     type="button"
                     disabled={index === 0}
                     ref={previousButton}
-                    onClick={() => {
-                      onShow(index - 1)
-                      // Reaching the first photo switches this button off,
-                      // which would drop focus, so it moves to Next photo.
-                      if (index - 1 === 0) nextButton.current?.focus()
-                    }}
+                    onClick={() => show(index - 1)}
                     className={buttonStyles}
                   >
                     Previous photo
@@ -113,13 +120,7 @@ export function PhotoViewer({
                     type="button"
                     disabled={index === photos.length - 1}
                     ref={nextButton}
-                    onClick={() => {
-                      onShow(index + 1)
-                      // Reaching the last photo switches this button off,
-                      // which would drop focus, so it moves to Previous photo.
-                      if (index + 1 === photos.length - 1)
-                        previousButton.current?.focus()
-                    }}
+                    onClick={() => show(index + 1)}
                     className={buttonStyles}
                   >
                     Next photo
