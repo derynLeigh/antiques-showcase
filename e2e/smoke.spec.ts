@@ -236,6 +236,32 @@ test.describe('photo row', () => {
     })
   })
 
+  // A browser drops focus from a button that switches itself off, which
+  // would send a keyboard user back to the top of the page. So reaching an
+  // end with the keyboard moves focus to the other button. With less motion
+  // asked for, each press scrolls the row at once.
+  test.describe('with the keyboard and less motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('moves focus to the other button at each end', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, safariTabSkipsButtons)
+      await page.goto(connie.path)
+      const previous = page.getByRole('button', { name: 'Previous photos' })
+      const next = page.getByRole('button', { name: 'Next photos' })
+      await waitForReact(next)
+      await next.focus()
+
+      while (await next.isEnabled()) await page.keyboard.press('Enter')
+      await expect(previous).toBeFocused()
+      while (await previous.isEnabled()) await page.keyboard.press('Enter')
+
+      await expect(next).toBeFocused()
+    })
+  })
+
   // Each photo is a button, so Tab reaches the first photo in the row.
   test('lets Tab reach its first photo', async ({ page, isMobile }) => {
     test.skip(isMobile, safariTabSkipsButtons)
@@ -373,6 +399,28 @@ test.describe('enlarged view', () => {
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(first).toBeFocused()
+  })
+
+  // As in the row, reaching the first or last photo with the keyboard moves
+  // focus to the other button rather than losing it.
+  test('moves focus to the other button at the first and last photo', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, safariTabSkipsButtons)
+    await openPhoto(page, connie.photos[1])
+    const previous = page.getByRole('button', { name: 'Previous photo' })
+    const next = page.getByRole('button', { name: 'Next photo' })
+    await next.focus()
+
+    await page.keyboard.press('Enter')
+    await expectShowing(page, 'Photo 3 of 3', connie.photos[2])
+    await expect(previous).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expectShowing(page, 'Photo 1 of 3', connie.photos[0])
+
+    await expect(next).toBeFocused()
   })
 
   // The corner of the screen is on the dimmed page, outside the photo.

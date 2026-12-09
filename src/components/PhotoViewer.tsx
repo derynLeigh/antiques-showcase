@@ -6,6 +6,8 @@ import {
   DialogTitle,
 } from '@headlessui/react'
 import Image from 'next/image'
+import { useRef } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { Piece } from '@/lib/piece'
 
@@ -26,6 +28,22 @@ export function PhotoViewer({
   onClose: () => void
 }) {
   const photo = index === undefined ? undefined : photos[index]
+  const previousButton = useRef<HTMLButtonElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
+
+  // Asks for another photo. Reaching the first or last photo switches off
+  // the button that leads further, which would drop focus if it had it, so
+  // focus moves to the other button and the visitor can carry on back.
+  function show(other: number) {
+    // One press can go from end to end, so the other button is switched on
+    // before focus moves to it.
+    const focused = document.activeElement
+    flushSync(() => onShow(other))
+    if (other === 0 && focused === previousButton.current)
+      nextButton.current?.focus()
+    if (other === photos.length - 1 && focused === nextButton.current)
+      previousButton.current?.focus()
+  }
 
   return (
     <Dialog
@@ -33,9 +51,9 @@ export function PhotoViewer({
       onClose={onClose}
       onKeyDown={(event) => {
         if (index === undefined) return
-        if (event.key === 'ArrowLeft' && index > 0) onShow(index - 1)
+        if (event.key === 'ArrowLeft' && index > 0) show(index - 1)
         if (event.key === 'ArrowRight' && index < photos.length - 1)
-          onShow(index + 1)
+          show(index + 1)
       }}
       className="relative z-50"
     >
@@ -95,7 +113,8 @@ export function PhotoViewer({
                   <button
                     type="button"
                     disabled={index === 0}
-                    onClick={() => onShow(index - 1)}
+                    ref={previousButton}
+                    onClick={() => show(index - 1)}
                     className={buttonStyles}
                   >
                     Previous photo
@@ -103,7 +122,8 @@ export function PhotoViewer({
                   <button
                     type="button"
                     disabled={index === photos.length - 1}
-                    onClick={() => onShow(index + 1)}
+                    ref={nextButton}
+                    onClick={() => show(index + 1)}
                     className={buttonStyles}
                   >
                     Next photo
