@@ -182,6 +182,88 @@ describe('PhotoViewer', () => {
     })
   })
 
+  // A button that switches itself off would drop focus out of the dialog's
+  // controls, leaving a keyboard user nowhere. So when the button pressed
+  // reaches the end, focus moves to the other one, and the visitor can carry
+  // on the other way. The viewer is told the new photo by whatever opened
+  // it, so each test re-renders with the photo the button asked for.
+  describe('when a button reaches the end', () => {
+    it('moves focus to Previous photo once Next photo reaches the last photo', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      rerender(
+        <PhotoViewer
+          photos={photos}
+          index={2}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(
+        screen.getByRole('button', { name: 'Previous photo' }),
+      ).toHaveFocus()
+    })
+
+    it('moves focus to Next photo once Previous photo reaches the first photo', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Previous photo' }))
+
+      rerender(
+        <PhotoViewer
+          photos={photos}
+          index={0}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
+    })
+
+    // Short of the end, the button pressed stays on, so focus stays with it.
+    it('leaves focus on Next photo while there are more photos', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <PhotoViewer
+          photos={photos}
+          index={0}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: 'Next photo' }))
+
+      rerender(
+        <PhotoViewer
+          photos={photos}
+          index={1}
+          onShow={() => {}}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(screen.getByRole('button', { name: 'Next photo' })).toHaveFocus()
+    })
+  })
+
   // It stops at the ends rather than wrapping round, as the row does.
   describe('on the first photo', () => {
     it('switches off Previous photo, leaving Next photo on', () => {
