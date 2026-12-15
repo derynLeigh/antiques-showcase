@@ -261,17 +261,17 @@ Notes:
 
 Pages that read data are async server components. React Testing Library can render one by awaiting it first: `render(await CollectionPage())`.
 
-| Page       | Behaviour                                                                                                                               | Kind                                               | Level                                                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
-| Home       | Recently added pieces. The template's article list was removed in BOB-46                                                                | **Drive** (BOB-10)                                 | Component, with `@/lib/pieces` mocked                       |
-| Home       | Photo strip shows five photos                                                                                                           | **Drive** (becomes featured pieces, BOB-6)         | Component                                                   |
-| Home       | Placeholder list (old "Work" panel): each entry shows organisation, role and a date range with an accessible label "2000 until Present" | Characterise if kept for "Our past lives"          | Component                                                   |
-| Collection | Lists every piece as a card linking to `/collection/{slug}`, with a message when there are none                                         | Drive: done (BOB-45)                               | Component, with `@/lib/pieces` mocked, plus the smoke build |
-| Piece      | See the piece page above                                                                                                                |                                                    |                                                             |
-| About      | Headline, paragraphs, social links and email link                                                                                       | Drive once real content and SoundCloud links exist | Component                                                   |
-| Projects   | One card per project with a link                                                                                                        | Later ("Our music")                                |                                                             |
-| Thank you  | Shows the confirmation title                                                                                                            | Drive (becomes the offer confirmation)             | Component                                                   |
-| Not found  | Shows "Page not found" and a link home                                                                                                  | Characterise                                       | Component                                                   |
+| Page         | Behaviour                                                                                                                                                    | Kind                                               | Level                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
+| Home         | Recently added pieces. The template's article list was removed in BOB-46                                                                                     | **Drive** (BOB-10)                                 | Component, with `@/lib/pieces` mocked                       |
+| Home         | Photo strip shows five photos                                                                                                                                | **Drive** (becomes featured pieces, BOB-6)         | Component                                                   |
+| Home         | Placeholder list (old "Work" panel): each entry shows organisation, role and a date range with an accessible label "2000 until Present"                      | Characterise if kept for "Our past lives"          | Component                                                   |
+| Collection   | Lists every piece as a card linking to `/collection/{slug}`, with a message when there are none                                                              | Drive: done (BOB-45)                               | Component, with `@/lib/pieces` mocked, plus the smoke build |
+| Piece        | See the piece page above                                                                                                                                     |                                                    |                                                             |
+| About        | Headline, paragraphs, social links and email link                                                                                                            | Drive once real content and SoundCloud links exist | Component                                                   |
+| Projects     | One card per project with a link                                                                                                                             | Later ("Our music")                                |                                                             |
+| Message sent | Where a valid offer goes (`/collection/{slug}/offer/sent`). Names the piece and links back to it and to the collection. Built only for pieces open to offers | Drive: done (BOB-15)                               | Component, with `@/lib/pieces` mocked                       |
+| Not found    | Shows "Page not found" and a link home                                                                                                                       | Characterise                                       | Component                                                   |
 
 ---
 
@@ -310,7 +310,7 @@ Maps an `Image` component into MDX. **Skip**; it's covered when a piece page ren
 
 ## Test doubles we'll need
 
-- **`next/navigation`:** mock `usePathname` (Header, and Providers when it's tested) and `notFound` (the piece page). Next's `notFound()` throws, so the mock throws too.
+- **`next/navigation`:** mock `usePathname` (Header, and Providers when it's tested), `notFound` (the piece, offer and confirmation pages) and `redirect` (`sendOffer`). Next's `notFound()` and `redirect()` throw, so the mocks throw too.
 - **`@/lib/pieces`:** pages mock it with `vi.hoisted`, so tests choose the pieces they get.
 - **`next-themes`:** mock `useTheme` to assert `setTheme` calls.
 - **`window.matchMedia`:** jsdom doesn't implement it, so it needs a small stub in `vitest.setup.ts`.
