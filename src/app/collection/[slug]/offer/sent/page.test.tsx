@@ -193,6 +193,7 @@ describe('generateMetadata', () => {
         params: Promise.resolve({ slug: 'pocket-watch' }),
       })
 
+      expect(getPiece).toHaveBeenCalledWith('pocket-watch')
       expect(metadata.title).toBe('Message sent: Silver pocket watch')
     })
   })
