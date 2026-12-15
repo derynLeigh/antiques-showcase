@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import { nothingSent } from '@/lib/offer'
+
+const { redirect } = vi.hoisted(() => ({
+  // Next's redirect() throws to stop the action and send the visitor on.
+  redirect: vi.fn(() => {
+    throw new Error('redirect')
+  }),
+}))
+vi.mock('next/navigation', () => ({ redirect }))
 
 function formData(fields: Record<string, string>) {
   const data = new FormData()
@@ -12,11 +20,31 @@ function formData(fields: Record<string, string>) {
 // The checks themselves are tested with checkOffer. These test what the form
 // gets back from the server.
 describe('sendOffer', () => {
+  describe('when the offer checks out', () => {
+    it("goes to the piece's confirmation page", async () => {
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({
+          name: 'Ada',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        }),
+      )
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/georgian-tea-caddy/offer/sent',
+      )
+    })
+  })
+
   describe('when something needs putting right', () => {
     // What the visitor typed goes back as it was, spaces and all, so the form
     // shows it unchanged.
     it('returns a message for each field, with what the visitor typed', async () => {
       const state = await sendOffer(
+        'georgian-tea-caddy',
         nothingSent,
         formData({ name: ' Ada ', email: 'ada@', message: '' }),
       )
@@ -32,7 +60,11 @@ describe('sendOffer', () => {
 
     // Only something other than the form, such as a bot, sends no fields.
     it('returns empty values for fields that were never sent', async () => {
-      const state = await sendOffer(nothingSent, new FormData())
+      const state = await sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        new FormData(),
+      )
 
       expect(state).toEqual({
         values: { name: '', email: '', message: '' },
@@ -50,7 +82,7 @@ describe('sendOffer', () => {
       data.append('name', new File([], 'name.txt'))
       data.append('message', new File([], 'message.txt'))
 
-      const state = await sendOffer(nothingSent, data)
+      const state = await sendOffer('georgian-tea-caddy', nothingSent, data)
 
       expect(state.values).toEqual({
         name: '',

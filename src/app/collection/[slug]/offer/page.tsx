@@ -64,7 +64,7 @@ export default async function OfferPage({
           </p>
         </header>
         <div className="mt-10">
-          <OfferForm slug={piece.slug} action={sendOffer} />
+          <OfferForm slug={piece.slug} action={sendOffer.bind(null, '')} />
         </div>
       </div>
     </Container>
