@@ -37,6 +37,25 @@ describe('sendOffer', () => {
         '/collection/georgian-tea-caddy/offer/sent',
       )
     })
+
+    // A second piece, so the way to the confirmation page can't be written
+    // for the tea caddy alone.
+    it('goes to the confirmation page of whichever piece it was given', async () => {
+      const sending = sendOffer(
+        'pocket-watch',
+        nothingSent,
+        formData({
+          name: 'Ada',
+          email: 'ada@example.com',
+          message: 'Does the watch still keep time?',
+        }),
+      )
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/pocket-watch/offer/sent',
+      )
+    })
   })
 
   describe('when something needs putting right', () => {
