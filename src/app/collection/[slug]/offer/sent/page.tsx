@@ -1,3 +1,4 @@
+import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { getAllPieces, getPiece } from '@/lib/pieces'
@@ -13,6 +14,12 @@ export async function generateStaticParams() {
   return pieces
     .filter(({ openToOffers }) => openToOffers)
     .map(({ slug }) => ({ slug }))
+}
+
+export async function generateMetadata(_props: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  return {}
 }
 
 // Where an offer that checks out goes once it's sent.
