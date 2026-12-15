@@ -13,8 +13,11 @@ const source = createMdxPieceSource({
   order,
 })
 
-// In a production build, every page is built ahead of time and nothing reads
-// pieces afterwards, so the first checked result is reused for every page.
+// In a production build, pieces can't change after the build, so the first
+// checked result is reused: by the pages built ahead of time, and by any page
+// rendered on demand afterwards, such as the confirmation page after an offer
+// is sent. On Vercel, that page's function lists the pieces from the files
+// next.config.mjs adds to its trace.
 const repository = createPieceRepository(source, {
   reuse: process.env.NODE_ENV === 'production',
 })

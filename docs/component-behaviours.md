@@ -283,7 +283,7 @@ Replaces the template's `lib/articles.ts`, which was removed in BOB-46. Built te
 
 - **`piece.ts`:** the Zod schema for a piece's metadata, with plain-English error messages.
 - **`repository.ts`:** `getAllPieces`, `getPiece`, `getRecentlyAdded` and `getFeatured` sit in front of a small source interface. The repository checks every piece and reports every problem in one error. Unit tests give it an in-memory source.
-- **`mdx-source.ts`:** the production source. It reads `src/content/pieces/<slug>/index.mdx`, skipping folders that start with `_`, such as `_template`. It's tested against fixture pieces in `__fixtures__`.
+- **`mdx-source.ts`:** the production source. It reads `src/content/pieces/<slug>/index.mdx`, skipping folders that start with `_`, such as `_template`. It's tested against fixture pieces in `__fixtures__`. It lists the folders when a page renders, so a page rendered on demand on Vercel needs them in its function: `next.config.mjs` adds each piece's `index.mdx` to the pages under `/collection`, and the smoke build checks they're there.
 - **`index.ts`:** wires the two together for pages. This is the seam that lets a CMS replace the MDX source later.
 
 ### `formatDate`
