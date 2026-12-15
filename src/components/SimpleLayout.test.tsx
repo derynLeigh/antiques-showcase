@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { SimpleLayout } from '@/components/SimpleLayout'
 
-// SimpleLayout frames the collection, projects and thank-you pages. What
-// matters is that each page gets exactly one level-1 heading and its intro.
+// SimpleLayout frames the collection and projects pages. What matters is
+// that each page gets exactly one level-1 heading and its intro.
 // Spacing and typography are deliberately not tested.
 describe('SimpleLayout', () => {
   it('shows the title as the level-1 heading', () => {
