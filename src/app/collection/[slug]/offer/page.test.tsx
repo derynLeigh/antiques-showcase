@@ -7,6 +7,7 @@ import OfferPage, {
   generateMetadata,
   generateStaticParams,
 } from '@/app/collection/[slug]/offer/page'
+import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import type { Piece } from '@/lib/piece'
 
 const { getAllPieces, getPiece, notFound } = vi.hoisted(() => ({
@@ -19,6 +20,15 @@ const { getAllPieces, getPiece, notFound } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/pieces', () => ({ getAllPieces, getPiece }))
 vi.mock('next/navigation', () => ({ notFound }))
+
+// The real action, watched, to see which piece the form sends it.
+vi.mock('@/app/collection/[slug]/offer/actions', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@/app/collection/[slug]/offer/actions')
+    >()
+  return { sendOffer: vi.fn(actual.sendOffer) }
+})
 
 const teaCaddy: Piece = {
   slug: 'georgian-tea-caddy',
@@ -109,6 +119,20 @@ describe('OfferPage', () => {
         description: 'Write your message',
       }),
     ).toBeInTheDocument()
+  })
+
+  // The action needs the piece to know which confirmation page to go to.
+  it("sends the offer with the piece's slug", async () => {
+    const user = userEvent.setup()
+    await renderOfferPage('georgian-tea-caddy')
+
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(sendOffer).toHaveBeenCalledWith(
+      'georgian-tea-caddy',
+      expect.anything(),
+      expect.any(FormData),
+    )
   })
 
   // Already handled: the page can't name a piece it can't find.

@@ -616,6 +616,78 @@ test.describe('offer page', () => {
   })
 })
 
+// Where an offer that checks out goes. The redirect comes from the server
+// action, so only a real build shows the visitor arriving here.
+test.describe('message sent page', () => {
+  test('is where an offer that checks out goes, with a way back to the piece', async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page)
+    await page.goto(`${teaCaddy.path}/offer`)
+
+    await page.getByRole('textbox', { name: 'Name' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Email' }).fill('ada@example.com')
+    await page
+      .getByRole('textbox', { name: 'Message' })
+      .fill('Is the caddy still for sale?')
+    await page.getByRole('button', { name: 'Send' }).click()
+
+    await expect(page).toHaveURL(`${teaCaddy.path}/offer/sent`)
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Thank you, your message has been sent',
+      }),
+    ).toBeVisible()
+    await expect(page).toHaveTitle(
+      `Message sent: ${teaCaddy.title} - Site Name`,
+    )
+
+    await page.getByRole('link', { name: `Back to ${teaCaddy.title}` }).click()
+
+    await expect(page).toHaveURL(teaCaddy.path)
+    await expect(
+      page.getByRole('heading', { level: 1, name: teaCaddy.title }),
+    ).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
+  // Built only for pieces open to offers, as the offer page is.
+  test("isn't there for a piece not open to offers", async ({ page }) => {
+    const response = await page.goto(`${connie.path}/offer/sent`)
+
+    expect(response?.status()).toBe(404)
+  })
+
+  // The text sits on the white panel, or zinc-900 in dark mode, and the
+  // buttons' text on their own backgrounds.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+      test.use({ colorScheme })
+
+      test('its text and links have enough contrast to read', async ({
+        page,
+      }) => {
+        await page.goto(`${teaCaddy.path}/offer/sent`)
+
+        for (const text of [
+          page.getByRole('link', { name: teaCaddy.title, exact: true }),
+          page.getByRole('heading', {
+            level: 1,
+            name: 'Thank you, your message has been sent',
+          }),
+          page.getByText('We read every message ourselves'),
+          page.getByRole('link', { name: `Back to ${teaCaddy.title}` }),
+          page.getByRole('link', { name: 'See the rest of the collection' }),
+        ]) {
+          await text.scrollIntoViewIfNeeded()
+          expect(await contrastWithBackground(text)).toBeGreaterThanOrEqual(4.5)
+        }
+      })
+    })
+  }
+})
+
 test.describe('main navigation', () => {
   test.use({ colorScheme: 'light' })
 

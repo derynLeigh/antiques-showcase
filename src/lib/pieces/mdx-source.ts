@@ -32,7 +32,8 @@ export function createMdxPieceSource({
 }: MdxPieceSourceOptions): PieceSource {
   async function list(): Promise<RawPiece[]> {
     // Folders starting with _ (such as _template) are starting points to copy,
-    // not pieces.
+    // not pieces. This reads the disk when a page renders, so on Vercel it
+    // needs the index.mdx files next.config.mjs adds to each page's trace.
     const files = await glob('*/index.mdx', { cwd: folder, ignore: ['_*/**'] })
     const slugs = files.map((file) => path.dirname(file))
 
