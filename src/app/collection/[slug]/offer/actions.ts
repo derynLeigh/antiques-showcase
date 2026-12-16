@@ -3,12 +3,14 @@
 import { notFound, redirect } from 'next/navigation'
 
 import { checkOffer, offerAsTyped, type OfferFormState } from '@/lib/offer'
+import { offerEmail } from '@/lib/offerEmail'
 import { getPiece } from '@/lib/pieces'
+import { sendEmail } from '@/lib/sendEmail'
 
 // What the offer form's Send button calls, on the server, with the slug of
-// the piece the offer is about. An offer that checks out goes on to the
-// piece's confirmation page; emailing it comes later in BOB-60. Otherwise it
-// returns what to put right.
+// the piece the offer is about. An offer that checks out is emailed to our
+// inbox, then the visitor goes on to the piece's confirmation page. Otherwise
+// it returns what to put right.
 export async function sendOffer(
   slug: string,
   _state: OfferFormState,
@@ -21,6 +23,7 @@ export async function sendOffer(
     const piece = await getPiece(slug)
     if (!piece?.openToOffers) notFound()
 
+    await sendEmail(offerEmail(check.offer, piece))
     redirect(`/collection/${slug}/offer/sent`)
   }
 
