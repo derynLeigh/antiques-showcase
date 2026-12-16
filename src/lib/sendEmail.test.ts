@@ -192,6 +192,26 @@ describe('sendEmail', () => {
     })
   })
 
+  // As when the network is down: fetch fails before Resend can answer.
+  describe("when Resend can't be reached", () => {
+    it('fails, leaving no timer running', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('fetch failed')
+        }),
+      )
+
+      await expect(sendEmail(email)).rejects.toThrow('fetch failed')
+
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
   // An empty setting counts as not set, as Vercel can leave one empty.
   describe.each(['RESEND_API_KEY', 'OFFER_INBOX'])(
     'when %s is not set',
