@@ -1,15 +1,39 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import { nothingSent } from '@/lib/offer'
+import type { Piece } from '@/lib/piece'
 
-const { redirect } = vi.hoisted(() => ({
-  // Next's redirect() throws to stop the action and send the visitor on.
+const { getPiece, notFound, redirect } = vi.hoisted(() => ({
+  getPiece: vi.fn(),
+  // Next's notFound() and redirect() throw to stop the action.
+  notFound: vi.fn(() => {
+    throw new Error('notFound')
+  }),
   redirect: vi.fn(() => {
     throw new Error('redirect')
   }),
 }))
-vi.mock('next/navigation', () => ({ redirect }))
+vi.mock('@/lib/pieces', () => ({ getPiece }))
+vi.mock('next/navigation', () => ({ notFound, redirect }))
+
+const teaCaddy: Piece = {
+  slug: 'georgian-tea-caddy',
+  title: 'Georgian silver tea caddy',
+  summary: 'An oval silver tea caddy with a domed lid.',
+  made: 'c. 1780',
+  images: [
+    {
+      src: { src: '/hero.jpg', width: 100, height: 100 },
+      alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+    },
+  ],
+  openToOffers: true,
+  featured: false,
+  addedOn: '2026-11-10',
+  sources: [],
+  Body: () => null,
+}
 
 function formData(fields: Record<string, string>) {
   const data = new FormData()
@@ -17,9 +41,26 @@ function formData(fields: Record<string, string>) {
   return data
 }
 
+// An offer that checks out.
+function filledIn() {
+  return formData({
+    name: 'Ada',
+    email: 'ada@example.com',
+    message: 'Is it still for sale?',
+  })
+}
+
 // The checks themselves are tested with checkOffer. These test what the form
 // gets back from the server.
 describe('sendOffer', () => {
+  // Whichever slug is asked for, a piece open to offers with that slug.
+  beforeEach(() => {
+    getPiece.mockImplementation(async (slug: string) => ({
+      ...teaCaddy,
+      slug,
+    }))
+  })
+
   describe('when the offer checks out', () => {
     it("goes to the piece's confirmation page", async () => {
       const sending = sendOffer(
@@ -55,6 +96,36 @@ describe('sendOffer', () => {
       expect(redirect).toHaveBeenCalledWith(
         '/collection/pocket-watch/offer/sent',
       )
+    })
+  })
+
+  // The slug comes from the offer page, but a visitor could change it. Only a
+  // piece open to offers can have an offer sent about it.
+  describe('when no piece has that slug', () => {
+    it("shows the not-found page, and doesn't go to a confirmation page", async () => {
+      getPiece.mockResolvedValue(undefined)
+
+      const sending = sendOffer('no-such-piece', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('notFound')
+      expect(getPiece).toHaveBeenCalledWith('no-such-piece')
+      expect(redirect).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when the piece isn't open to offers", () => {
+    it("shows the not-found page, and doesn't go to a confirmation page", async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        slug: 'connie',
+        openToOffers: false,
+      })
+
+      const sending = sendOffer('connie', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('notFound')
+      expect(getPiece).toHaveBeenCalledWith('connie')
+      expect(redirect).not.toHaveBeenCalled()
     })
   })
 
