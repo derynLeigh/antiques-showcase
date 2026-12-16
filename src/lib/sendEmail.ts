@@ -14,7 +14,16 @@ export async function sendEmail(email: OfferEmail): Promise<void> {
   // Only the smoke build sets RESEND_API_URL, to send to a stand-in for
   // Resend. An empty setting counts as not set.
   const api = process.env.RESEND_API_URL || 'https://api.resend.com'
+
+  // Gives up well within Vercel's time limit, so the offer form's action can
+  // still tell the visitor the message wasn't sent.
+  const controller = new AbortController()
+  setTimeout(
+    () => controller.abort(new Error("Resend didn't answer within 10 seconds")),
+    10_000,
+  )
   const response = await fetch(`${api}/emails`, {
+    signal: controller.signal,
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
