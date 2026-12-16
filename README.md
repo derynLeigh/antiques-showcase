@@ -14,6 +14,19 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+## Settings
+
+Set in `.env.local` on your machine, and as environment variables in Vercel. Keys and addresses never go in the repo.
+
+| Setting                | What it's for                                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL` | The site's own address, for full links in link previews and emails. Without it, Vercel's production address is used                |
+| `RESEND_API_KEY`       | The Resend key that offers are emailed with. Without it, the offer form says the message couldn't be sent                          |
+| `OFFER_INBOX`          | The address offers are emailed to. In Vercel, Preview can use a test address and Production the real inbox                         |
+| `RESEND_API_URL`       | Only for the smoke build, which points it at a stand-in for Resend (`scripts/resend-stand-in.mjs`). Leave it unset everywhere else |
+
+Offers are sent from `offers@barnowlantiques.com`, a domain set up in Resend.
+
 ## Scripts
 
 | Command              | What it does                                     |

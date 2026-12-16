@@ -286,6 +286,23 @@ Replaces the template's `lib/articles.ts`, which was removed in BOB-46. Built te
 - **`mdx-source.ts`:** the production source. It reads `src/content/pieces/<slug>/index.mdx`, skipping folders that start with `_`, such as `_template`. It's tested against fixture pieces in `__fixtures__`. It lists the folders when a page renders, so a page rendered on demand on Vercel needs them in its function: `next.config.mjs` adds each piece's `index.mdx` to the pages under `/collection`, and the smoke build checks they're there.
 - **`index.ts`:** wires the two together for pages. This is the seam that lets a CMS replace the MDX source later.
 
+### Offers (`src/lib/offer.ts`, `offerEmail.ts`, `sendEmail.ts` and `src/app/collection/[slug]/offer/actions.ts`)
+
+Built test-first in BOB-22, BOB-15 and BOB-60.
+
+- **`offer.ts`:** `checkOffer` checks what the form sent with Zod, and `OfferFormState` is what the action gives back to the form: what was typed, a message per field to put right, and `notSent` when the offer checked out but couldn't be sent.
+- **`offerEmail.ts`:** a pure function that turns an offer into the email: a subject naming the piece, plain text with the visitor's details and a full link to the piece (from `siteUrl()`), and reply-to set to the visitor.
+- **`sendEmail.ts`:** posts the email to Resend's API with `fetch`, from `offers@barnowlantiques.com` to `OFFER_INBOX`. It fails if `RESEND_API_KEY` or `OFFER_INBOX` isn't set, or if Resend refuses the email. `RESEND_API_URL` points it at the smoke build's stand-in.
+- **`sendOffer` (the server action):** for an offer that checks out, it looks up the piece and shows the not-found page unless the piece is open to offers, since a visitor could change the slug. It then emails the offer and goes to the confirmation page. If sending fails, it logs the error for Vercel's logs and returns what was typed with the `notSent` message. `OfferForm` shows that message and moves focus to it.
+
+| Behaviour                                                                                      | Kind                 | Level                                    |
+| ---------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------- |
+| A piece that's missing or not open to offers gets no offer                                     | Drive: done (BOB-60) | Unit, with `@/lib/pieces` mocked         |
+| The email names the piece, links to it, gives the visitor's details and replies to the visitor | Drive: done (BOB-60) | Unit                                     |
+| The email goes to Resend with the key, from the site's address to the inbox                    | Drive: done (BOB-60) | Unit, with `fetch` stubbed               |
+| A failed send keeps the visitor on the form, with a focused message and what they typed        | Drive: done (BOB-60) | Unit and component, plus the smoke build |
+| An offer reaches the inbox                                                                     | Drive: done (BOB-60) | Smoke build, through the Resend stand-in |
+
 ### `formatDate`
 
 Covered by the harness test: long US-style date, no time-zone shift. Nothing uses it since the articles code was removed. Pieces keep the date made as free text (`made`, such as "c. 1780") and only use the ISO `addedOn` for sorting. If a page shows `addedOn`, for example the recently added list (BOB-10), **drive** it to `en-GB` first ("1 January 2026"), because the site is British.
@@ -310,7 +327,10 @@ Maps an `Image` component into MDX. **Skip**; it's covered when a piece page ren
 
 ## Test doubles we'll need
 
-- **`next/navigation`:** mock `usePathname` (Header, and Providers when it's tested), `notFound` (the piece, offer and confirmation pages) and `redirect` (`sendOffer`). Next's `notFound()` and `redirect()` throw, so the mocks throw too.
+- **`next/navigation`:** mock `usePathname` (Header, and Providers when it's tested), `notFound` (the piece, offer and confirmation pages, and `sendOffer`) and `redirect` (`sendOffer`). Next's `notFound()` and `redirect()` throw, so the mocks throw too.
+- **`@/lib/sendEmail`:** `sendOffer`'s tests mock it, so nothing is sent. Use `mockRejectedValueOnce` for a failed send: clearing mocks keeps an implementation, so a lasting one would fail later tests too.
+- **`fetch`:** `sendEmail`'s tests swap it with `vi.stubGlobal` for one that answers like Resend, and restore it with `vi.unstubAllGlobals`.
+- **Resend, in the browser:** the smoke build's Playwright starts `scripts/resend-stand-in.mjs` beside the site. It keeps each email for the tests to find, and refuses one whose message contains its refusal phrase.
 - **`@/lib/pieces`:** pages mock it with `vi.hoisted`, so tests choose the pieces they get.
 - **`next-themes`:** mock `useTheme` to assert `setTheme` calls.
 - **`window.matchMedia`:** jsdom doesn't implement it, so it needs a small stub in `vitest.setup.ts`.
