@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import { nothingSent } from '@/lib/offer'
@@ -143,6 +143,45 @@ describe('sendOffer', () => {
       expect(sendEmail).toHaveBeenCalledOnce()
       const [email] = sendEmail.mock.calls[0] as unknown as [OfferEmail]
       expect(email.subject).toBe('Offer or question: Silver pocket watch')
+    })
+  })
+
+  // So the visitor knows to try again, with nothing lost. The error goes to
+  // the server's log, where Vercel keeps it, to find out what went wrong.
+  describe("when the offer can't be sent", () => {
+    it('returns what the visitor typed with a message, and stays on the form', async () => {
+      const failure = new Error(
+        'Resend refused the email (500): Internal error',
+      )
+      sendEmail.mockRejectedValueOnce(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => log.mockRestore())
+
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({
+          name: ' Ada ',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        }),
+      )
+
+      await expect(sending).resolves.toEqual({
+        values: {
+          name: ' Ada ',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        },
+        errors: {},
+        notSent:
+          "Sorry, your message couldn't be sent. Please try again in a few minutes.",
+      })
+      expect(redirect).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith(
+        "The offer couldn't be emailed:",
+        failure,
+      )
     })
   })
 
