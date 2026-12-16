@@ -47,13 +47,17 @@ export function OfferForm({
   const [state, formAction, sending] = useActionState(action, nothingSent)
   const { values, errors } = state
   const form = useRef<HTMLFormElement>(null)
+  const notSent = useRef<HTMLParagraphElement>(null)
 
   // After each send that comes back with something to put right, focus moves
   // to the first such field. A screen reader then reads out the field, that
   // it's invalid and its message, so the visitor knows it wasn't sent, and
   // they're already where they need to type. Each send returns a new state,
-  // so this runs again even when the messages are the same.
+  // so this runs again even when the messages are the same. An offer that
+  // checked out but couldn't be sent has no field to put right, so focus moves
+  // to the message saying so instead: it's only there when there's a message.
   useEffect(() => {
+    notSent.current?.focus()
     const first = fieldOrder.find((name) => state.errors[name])
     if (!first) return
     const field = form.current?.elements.namedItem(first)
@@ -104,6 +108,17 @@ export function OfferForm({
         <textarea rows={6} {...fieldProps('message')} />
         <ErrorMessage id="offer-message-error" message={errors.message} />
       </div>
+
+      {/* tabIndex -1 lets focus move here without adding a Tab stop. */}
+      {state.notSent && (
+        <p
+          ref={notSent}
+          tabIndex={-1}
+          className="text-sm text-red-700 dark:text-red-400"
+        >
+          {state.notSent}
+        </p>
+      )}
 
       <div className="flex gap-4 pt-2">
         {/* Disabled while sending, so a second press can't send it twice. */}
