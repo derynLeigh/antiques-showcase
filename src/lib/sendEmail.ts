@@ -1,4 +1,40 @@
 import type { OfferEmail } from '@/lib/offerEmail'
 
-// Sends an email to our inbox through Resend.
-export async function sendEmail(_email: OfferEmail): Promise<void> {}
+// Resend only sends from a domain that's been set up with it.
+const from = 'Barn Owl Antiques <offers@barnowlantiques.com>'
+
+// Sends an email to our inbox through Resend's API. The key and the inbox's
+// address are Vercel environment variables, kept out of the repo. Fails if
+// either isn't set, or if Resend refuses the email, so the offer form can tell
+// the visitor it wasn't sent.
+export async function sendEmail(email: OfferEmail): Promise<void> {
+  const key = setting('RESEND_API_KEY')
+  const inbox = setting('OFFER_INBOX')
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [inbox],
+      reply_to: email.replyTo,
+      subject: email.subject,
+      text: email.text,
+    }),
+  })
+  if (!response.ok) {
+    const { message } = await response.json()
+    throw new Error(`Resend refused the email (${response.status}): ${message}`)
+  }
+}
+
+// An empty setting counts as not set, as Vercel can leave one empty. The
+// error names the setting, never its value.
+function setting(name: string) {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set`)
+  return value
+}
