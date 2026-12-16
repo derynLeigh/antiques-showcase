@@ -38,6 +38,26 @@ function resendNeverAnswers() {
   vi.stubGlobal('fetch', fetch)
 }
 
+// Stands in for Resend refusing the email, with a reason that never finishes
+// arriving: like a real response's body, it ends only if the request is
+// called off.
+function resendRefusesSlowly() {
+  const fetch = vi.fn(
+    async (_url: string, request: RequestInit) =>
+      new Response(
+        new ReadableStream({
+          start(body) {
+            request.signal?.addEventListener('abort', () =>
+              body.error(request.signal?.reason),
+            )
+          },
+        }),
+        { status: 500 },
+      ),
+  )
+  vi.stubGlobal('fetch', fetch)
+}
+
 // What the one call to fetch sent: the address, and the request with its
 // JSON body read back.
 function sent(fetch: ReturnType<typeof resendAnswers>) {
@@ -160,6 +180,31 @@ describe('sendEmail', () => {
         vi.useRealTimers()
       })
       resendNeverAnswers()
+      let outcome: unknown = 'still waiting'
+      sendEmail(email).catch((error) => {
+        outcome = error
+      })
+
+      await vi.advanceTimersByTimeAsync(9_999)
+      const justBefore = outcome
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(justBefore).toBe('still waiting')
+      expect(outcome).toEqual(
+        new Error("Resend didn't answer within 10 seconds"),
+      )
+    })
+  })
+
+  // Resend answers as soon as it starts sending its reply, so the reason for
+  // refusing can still be on its way after that.
+  describe("when Resend's reason for refusing doesn't arrive", () => {
+    it('gives up after 10 seconds', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      resendRefusesSlowly()
       let outcome: unknown = 'still waiting'
       sendEmail(email).catch((error) => {
         outcome = error
