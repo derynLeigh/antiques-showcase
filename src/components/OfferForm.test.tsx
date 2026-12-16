@@ -21,6 +21,26 @@ function actionReturning(errors: OfferFormState['errors']) {
   )
 }
 
+// Stands in for the server action when the offer checks out but can't be
+// sent: it returns what the visitor typed, with the message.
+function actionNotSent(notSent: string) {
+  return vi.fn(
+    async (_state: OfferFormState, formData: FormData) =>
+      ({
+        values: {
+          name: String(formData.get('name')),
+          email: String(formData.get('email')),
+          message: String(formData.get('message')),
+        },
+        errors: {},
+        notSent,
+      }) satisfies OfferFormState,
+  )
+}
+
+const notSent =
+  "Sorry, your message couldn't be sent. Please try again in a few minutes."
+
 // An action that waits until the test finishes it, to see the form while it's
 // sending. React holds back later actions until a pending one finishes, so
 // it's finished when the test ends, passed or failed, rather than left to hold
@@ -117,6 +137,12 @@ describe('OfferForm', () => {
         expect(field).not.toHaveAttribute('aria-invalid')
         expect(field).not.toHaveAccessibleDescription()
       }
+    })
+
+    it('shows no message about the offer not being sent', () => {
+      renderOfferForm()
+
+      expect(screen.queryByText(notSent)).not.toBeInTheDocument()
     })
 
     // Focus only moves to tell the visitor something after a send.
@@ -298,6 +324,47 @@ describe('OfferForm', () => {
       expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
         'Would you take £400?',
       )
+    })
+  })
+
+  // The message has no role or name to find it by, so it's found by its text.
+  describe("when the offer can't be sent", () => {
+    // A screen reader then reads it out, so the visitor knows the offer
+    // wasn't sent.
+    it('shows the message and moves focus to it', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(actionNotSent(notSent))
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(await screen.findByText(notSent)).toHaveFocus()
+    })
+
+    // A second failure is still news to the visitor.
+    it('moves focus there again each time the form is sent', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(actionNotSent(notSent))
+
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await screen.findByText(notSent)
+      await user.click(screen.getByRole('textbox', { name: 'Message' }))
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      await vi.waitFor(() => expect(screen.getByText(notSent)).toHaveFocus())
+    })
+
+    // So the visitor can send it again as it was.
+    it('keeps what the visitor typed, with no field marked invalid', async () => {
+      const user = userEvent.setup()
+      renderOfferForm(actionNotSent(notSent))
+
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Ada')
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      await screen.findByText(notSent)
+      const name = screen.getByRole('textbox', { name: 'Name' })
+      expect(name).toHaveValue('Ada')
+      expect(name).not.toHaveAttribute('aria-invalid')
     })
   })
 })
