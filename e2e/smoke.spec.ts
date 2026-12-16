@@ -688,6 +688,91 @@ test.describe('message sent page', () => {
   }
 })
 
+// Sending goes through the site's server to a stand-in for Resend, started
+// with the site (see scripts/resend-stand-in.mjs). It keeps each email, and
+// refuses one whose message contains its refusal phrase.
+test.describe('sending an offer', () => {
+  const standIn = 'http://localhost:3101/emails'
+  // The same phrase as in scripts/resend-stand-in.mjs.
+  const refusedPhrase = 'Please refuse this email'
+  const notSent =
+    "Sorry, your message couldn't be sent. Please try again in a few minutes."
+
+  // Tests run at the same time, in two browsers, so each message is made
+  // unique to find its own email among the stand-in's.
+  function uniqueMessage(text: string) {
+    return `${text} (${test.info().project.name}, ${test.info().testId}, ${Date.now()})`
+  }
+
+  async function sendOffer(page: Page, message: string) {
+    await page.goto(`${teaCaddy.path}/offer`)
+    await page.getByRole('textbox', { name: 'Name' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Email' }).fill('ada@example.com')
+    await page.getByRole('textbox', { name: 'Message' }).fill(message)
+    await page.getByRole('button', { name: 'Send' }).click()
+  }
+
+  test('emails it to the inbox, naming the piece, with replies going to the visitor', async ({
+    page,
+    request,
+  }) => {
+    const message = uniqueMessage('Is the caddy still for sale?')
+
+    await sendOffer(page, message)
+
+    await expect(page).toHaveURL(`${teaCaddy.path}/offer/sent`)
+    const emails: Record<string, unknown>[] = await (
+      await request.get(standIn)
+    ).json()
+    const email = emails.find((sent) => String(sent.text).includes(message))
+    expect(email).toMatchObject({
+      from: 'Barn Owl Antiques <offers@barnowlantiques.com>',
+      to: ['inbox@example.com'],
+      reply_to: 'ada@example.com',
+      subject: `Offer or question: ${teaCaddy.title}`,
+    })
+    // The site's address depends on where it's built, so only the path is
+    // checked.
+    expect(email?.text).toContain(`${teaCaddy.path}\n`)
+    expect(email?.text).toContain('From: Ada <ada@example.com>')
+  })
+
+  // The visitor learns it wasn't sent, and can send it again as it was.
+  test("keeps the visitor on the form when it can't be sent", async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page)
+    const message = uniqueMessage(refusedPhrase)
+
+    await sendOffer(page, message)
+
+    await expect(page.getByText(notSent)).toBeFocused()
+    await expect(page).toHaveURL(`${teaCaddy.path}/offer`)
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Ada')
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
+      message,
+    )
+    expect(errors).toEqual([])
+  })
+
+  // The message sits on the white panel, or zinc-900 in dark mode.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+      test.use({ colorScheme })
+
+      test("the message that it couldn't be sent has enough contrast to read", async ({
+        page,
+      }) => {
+        await sendOffer(page, uniqueMessage(refusedPhrase))
+
+        const shown = page.getByText(notSent)
+        await expect(shown).toBeFocused()
+        expect(await contrastWithBackground(shown)).toBeGreaterThanOrEqual(4.5)
+      })
+    })
+  }
+})
+
 test.describe('main navigation', () => {
   test.use({ colorScheme: 'light' })
 
