@@ -92,6 +92,16 @@ describe('sendEmail', () => {
         'Resend refused the email (422): Invalid `to` field.',
       )
     })
+
+    // Another status, so the error can't name 422 whatever Resend said. 429
+    // is Resend's rate limit.
+    it('gives whichever status and reason Resend sent', async () => {
+      resendAnswers(429, { message: 'Too many requests.' })
+
+      await expect(sendEmail(email)).rejects.toThrow(
+        'Resend refused the email (429): Too many requests.',
+      )
+    })
   })
 
   // An empty setting counts as not set, as Vercel can leave one empty.
