@@ -176,6 +176,22 @@ describe('sendEmail', () => {
     })
   })
 
+  // A timer left running would keep the function going for up to 10
+  // seconds after the email has gone.
+  describe('when Resend answers', () => {
+    it('leaves no timer running', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      resendAnswers(200, { id: 'email-1' })
+
+      await sendEmail(email)
+
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
   // An empty setting counts as not set, as Vercel can leave one empty.
   describe.each(['RESEND_API_KEY', 'OFFER_INBOX'])(
     'when %s is not set',
