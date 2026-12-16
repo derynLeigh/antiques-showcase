@@ -58,6 +58,38 @@ describe('offerEmail', () => {
     )
   })
 
+  // One item to a line, so the email is easy to read and the link stands on
+  // its own.
+  it('lays the piece, the visitor and the message out on their own lines', () => {
+    const email = offerEmail(ada, teaCaddy)
+
+    expect(email.text).toBe(
+      [
+        'An offer or question about Georgian silver tea caddy',
+        'https://barnowlantiques.com/collection/georgian-tea-caddy',
+        '',
+        'From: Ada Lovelace <ada@example.com>',
+        '',
+        'Is the caddy still for sale?',
+        'Would you take £400?',
+      ].join('\n'),
+    )
+  })
+
+  // Until the site has its own domain set, its address is Vercel's, and the
+  // link has to follow.
+  describe('with another site address', () => {
+    it("links to the piece at the site's address", () => {
+      vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://antiques.example.org')
+
+      const email = offerEmail(ada, teaCaddy)
+
+      expect(email.text).toContain(
+        'https://antiques.example.org/collection/georgian-tea-caddy',
+      )
+    })
+  })
+
   // A second piece and visitor, so nothing can be written for the tea caddy
   // and Ada alone.
   describe('with another piece and visitor', () => {
