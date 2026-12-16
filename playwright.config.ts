@@ -35,10 +35,12 @@ export default defineConfig({
     },
     // Its own port, so a dev server on 3000 doesn't get in the way. The
     // settings send offers to the stand-in, with a made-up key and inbox.
+    // Never reused: a site already on 3100 wouldn't have these settings, and
+    // might send real emails. A busy port stops the run instead.
     {
       command: 'npx next start --port 3100',
       url: 'http://localhost:3100',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: {
         RESEND_API_URL: 'http://localhost:3101',
         RESEND_API_KEY: 're_stand_in',
