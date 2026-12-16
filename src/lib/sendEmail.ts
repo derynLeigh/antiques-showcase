@@ -11,7 +11,10 @@ export async function sendEmail(email: OfferEmail): Promise<void> {
   const key = setting('RESEND_API_KEY')
   const inbox = setting('OFFER_INBOX')
 
-  const response = await fetch('https://api.resend.com/emails', {
+  // Only the smoke build sets RESEND_API_URL, to send to a stand-in for
+  // Resend. An empty setting counts as not set.
+  const api = process.env.RESEND_API_URL || 'https://api.resend.com'
+  const response = await fetch(`${api}/emails`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
