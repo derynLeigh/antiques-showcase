@@ -29,6 +29,7 @@ function sent(fetch: ReturnType<typeof resendAnswers>) {
 beforeEach(() => {
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('OFFER_INBOX', 'inbox@example.com')
+  vi.stubEnv('RESEND_API_URL', undefined)
 })
 
 afterEach(() => {
@@ -67,6 +68,29 @@ describe('sendEmail', () => {
   })
 
   // Another key and inbox, so neither can be written into the code.
+  // Only the smoke build sets it, to send to a stand-in for Resend rather
+  // than the real thing.
+  describe('with RESEND_API_URL set', () => {
+    it('posts the email there instead', async () => {
+      vi.stubEnv('RESEND_API_URL', 'http://localhost:3101')
+      const fetch = resendAnswers(200, { id: 'email-1' })
+
+      await sendEmail(email)
+
+      expect(sent(fetch).url).toBe('http://localhost:3101/emails')
+    })
+
+    // As with the other settings, an empty one counts as not set.
+    it("posts to Resend's own address when it's empty", async () => {
+      vi.stubEnv('RESEND_API_URL', '')
+      const fetch = resendAnswers(200, { id: 'email-1' })
+
+      await sendEmail(email)
+
+      expect(sent(fetch).url).toBe('https://api.resend.com/emails')
+    })
+  })
+
   describe('with another key and inbox', () => {
     it('uses those', async () => {
       vi.stubEnv('RESEND_API_KEY', 're_other_key')
