@@ -50,7 +50,7 @@ Before suggesting a commit, run lint, Prettier, `npx tsc --noEmit` and the unit 
 3. `npm run build`
 4. `npm run test:build`: the smoke build. It builds with the fixture pieces in `src/lib/pieces/__fixtures__`, checks every link, runs the Playwright tests in Chrome and iPhone Safari, then checks that an unfilled piece stops the build.
 5. Mutation checks on the branch's new code
-6. `npm audit`. Known: 5 moderate issues, from prismjs (BOB-51) and postcss-selector-parser.
+6. `npm audit`. Known: 6 moderate issues, from prismjs (BOB-51), postcss-selector-parser, and semver in the ESLint plugins (BOB-62).
 
 When the check finds a gap in the tests, offer a `Test:` commit to fill it.
 
