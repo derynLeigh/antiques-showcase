@@ -1,12 +1,13 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 
 import { checkOffer, offerAsTyped, type OfferFormState } from '@/lib/offer'
+import { getPiece } from '@/lib/pieces'
 
 // What the offer form's Send button calls, on the server, with the slug of
 // the piece the offer is about. An offer that checks out goes on to the
-// piece's confirmation page; emailing it comes later in BOB-22. Otherwise it
+// piece's confirmation page; emailing it comes later in BOB-60. Otherwise it
 // returns what to put right.
 export async function sendOffer(
   slug: string,
@@ -14,7 +15,14 @@ export async function sendOffer(
   formData: FormData,
 ): Promise<OfferFormState> {
   const check = checkOffer(formData)
-  if (check.ok) redirect(`/collection/${slug}/offer/sent`)
+  if (check.ok) {
+    // The offer page binds the slug, but a visitor could change it, so only a
+    // piece open to offers goes any further.
+    const piece = await getPiece(slug)
+    if (!piece?.openToOffers) notFound()
+
+    redirect(`/collection/${slug}/offer/sent`)
+  }
 
   // What the visitor typed goes back unchanged, so the form shows it as it
   // was.
