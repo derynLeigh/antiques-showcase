@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import type { OfferEmail } from '@/lib/offerEmail'
 import { sendEmail } from '@/lib/sendEmail'
@@ -14,6 +22,20 @@ function resendAnswers(status: number, body: object) {
   const fetch = vi.fn(async () => Response.json(body, { status }))
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+// Stands in for Resend not answering: the request ends only if it's called
+// off.
+function resendNeverAnswers() {
+  const fetch = vi.fn(
+    (_url: string, request: RequestInit) =>
+      new Promise<Response>((_answer, fail) => {
+        request.signal?.addEventListener('abort', () =>
+          fail(request.signal?.reason),
+        )
+      }),
+  )
+  vi.stubGlobal('fetch', fetch)
 }
 
 // What the one call to fetch sent: the address, and the request with its
@@ -124,6 +146,32 @@ describe('sendEmail', () => {
 
       await expect(sendEmail(email)).rejects.toThrow(
         'Resend refused the email (429): Too many requests.',
+      )
+    })
+  })
+
+  // Otherwise Vercel could end the offer form's action before it catches the
+  // error, and the visitor would lose the form instead of being told the
+  // message wasn't sent.
+  describe("when Resend doesn't answer", () => {
+    it('gives up after 10 seconds', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      resendNeverAnswers()
+      let outcome: unknown = 'still waiting'
+      sendEmail(email).catch((error) => {
+        outcome = error
+      })
+
+      await vi.advanceTimersByTimeAsync(9_999)
+      const justBefore = outcome
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(justBefore).toBe('still waiting')
+      expect(outcome).toEqual(
+        new Error("Resend didn't answer within 10 seconds"),
       )
     })
   })
