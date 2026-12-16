@@ -36,8 +36,7 @@ export async function sendEmail(email: OfferEmail): Promise<void> {
       subject: email.subject,
       text: email.text,
     }),
-  })
-  clearTimeout(timer)
+  }).finally(() => clearTimeout(timer))
   if (!response.ok) {
     const { message } = await response.json()
     throw new Error(`Resend refused the email (${response.status}): ${message}`)
