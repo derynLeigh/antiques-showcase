@@ -23,7 +23,20 @@ export async function sendOffer(
     const piece = await getPiece(slug)
     if (!piece?.openToOffers) notFound()
 
-    await sendEmail(offerEmail(check.offer, piece))
+    // If it can't be sent, the visitor stays on the form to try again, and
+    // the error goes to the log, where Vercel keeps it.
+    try {
+      await sendEmail(offerEmail(check.offer, piece))
+    } catch (error) {
+      console.error("The offer couldn't be emailed:", error)
+      return {
+        values: offerAsTyped(formData),
+        errors: {},
+        notSent:
+          "Sorry, your message couldn't be sent. Please try again in a few minutes.",
+      }
+    }
+    // Outside the try, as Next's redirect() works by throwing.
     redirect(`/collection/${slug}/offer/sent`)
   }
 
