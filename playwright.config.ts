@@ -25,10 +25,25 @@ export default defineConfig({
     // visitors will use.
     { name: 'iphone-webkit', use: { ...devices['iPhone 15'] } },
   ],
-  // Its own port, so a dev server on 3000 doesn't get in the way.
-  webServer: {
-    command: 'npx next start --port 3100',
-    url: 'http://localhost:3100',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    // A stand-in for Resend, so sending an offer works without a key and
+    // emails no one. See scripts/resend-stand-in.mjs.
+    {
+      command: 'node scripts/resend-stand-in.mjs 3101',
+      url: 'http://localhost:3101',
+      reuseExistingServer: !process.env.CI,
+    },
+    // Its own port, so a dev server on 3000 doesn't get in the way. The
+    // settings send offers to the stand-in, with a made-up key and inbox.
+    {
+      command: 'npx next start --port 3100',
+      url: 'http://localhost:3100',
+      reuseExistingServer: !process.env.CI,
+      env: {
+        RESEND_API_URL: 'http://localhost:3101',
+        RESEND_API_KEY: 're_stand_in',
+        OFFER_INBOX: 'inbox@example.com',
+      },
+    },
+  ],
 })
