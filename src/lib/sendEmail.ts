@@ -18,7 +18,7 @@ export async function sendEmail(email: OfferEmail): Promise<void> {
   // Gives up well within Vercel's time limit, so the offer form's action can
   // still tell the visitor the message wasn't sent.
   const controller = new AbortController()
-  setTimeout(
+  const timer = setTimeout(
     () => controller.abort(new Error("Resend didn't answer within 10 seconds")),
     10_000,
   )
@@ -37,6 +37,7 @@ export async function sendEmail(email: OfferEmail): Promise<void> {
       text: email.text,
     }),
   })
+  clearTimeout(timer)
   if (!response.ok) {
     const { message } = await response.json()
     throw new Error(`Resend refused the email (${response.status}): ${message}`)
