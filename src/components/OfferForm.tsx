@@ -109,6 +109,16 @@ export function OfferForm({
         <ErrorMessage id="offer-message-error" message={errors.message} />
       </div>
 
+      {/* A trap for bots, which fill in every field they find. The server
+          emails no one when it's filled in, so it's kept from people, Tab
+          and the browser's autofill. */}
+      <input
+        name="leave_blank"
+        aria-hidden="true"
+        tabIndex={-1}
+        autoComplete="off"
+      />
+
       {/* tabIndex -1 lets focus move here without adding a Tab stop. */}
       {state.notSent && (
         <p
