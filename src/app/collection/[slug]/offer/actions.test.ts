@@ -9,7 +9,7 @@ const { checkRateLimit, getPiece, notFound, redirect, sendEmail } = vi.hoisted(
   () => ({
     // Stands in for Vercel's rate limit, which lets the visitor through unless
     // a test says otherwise.
-    checkRateLimit: vi.fn(async (_rateLimitId: string) => ({
+    checkRateLimit: vi.fn(async (_rateLimitId: string, _options?: object) => ({
       rateLimited: false,
     })),
     getPiece: vi.fn(),
@@ -239,6 +239,18 @@ describe('sendOffer', () => {
         "The rate limit couldn't be checked:",
         failure,
       )
+    })
+  })
+
+  // The check has no time limit of its own, so a slow one could hold the
+  // offer up until Vercel ends the action. With a limit, the check fails when
+  // time runs out, and the offer goes through as above.
+  describe('when checking the rate limit', () => {
+    it('gives up after 2 seconds', async () => {
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(checkRateLimit).toHaveBeenCalledWith('offers', { timeout: 2_000 })
     })
   })
 
