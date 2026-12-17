@@ -1,5 +1,6 @@
 'use server'
 
+import { checkRateLimit } from '@vercel/firewall'
 import { notFound, redirect } from 'next/navigation'
 
 import { checkOffer, offerAsTyped, type OfferFormState } from '@/lib/offer'
@@ -26,6 +27,21 @@ export async function sendOffer(
     // piece open to offers goes any further.
     const piece = await getPiece(slug)
     if (!piece?.openToOffers) notFound()
+
+    // The rule is set up in Vercel's dashboard under this ID. If the check
+    // fails, as it does away from Vercel, the offer goes through.
+    const rateLimited = await checkRateLimit('offers').then(
+      (limit) => limit.rateLimited,
+      () => false,
+    )
+    if (rateLimited) {
+      return {
+        values: offerAsTyped(formData),
+        errors: {},
+        notSent:
+          "Sorry, you've sent several messages in a short time. Please try again in 10 minutes.",
+      }
+    }
 
     // If it can't be sent, the visitor stays on the form to try again, and
     // the error goes to the log, where Vercel keeps it.
