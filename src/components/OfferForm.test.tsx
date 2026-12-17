@@ -154,6 +154,7 @@ describe('OfferForm', () => {
   })
 
   describe('when sent', () => {
+    // With the trap field, sent empty: see 'the trap field' below.
     it('passes what the visitor typed to the action', async () => {
       const user = userEvent.setup()
       const action = renderOfferForm()
@@ -175,6 +176,7 @@ describe('OfferForm', () => {
         name: 'Ada',
         email: 'ada@example.com',
         message: 'Would you take £400?',
+        leave_blank: '',
       })
     })
 
@@ -187,6 +189,40 @@ describe('OfferForm', () => {
       await user.click(screen.getByRole('button', { name: 'Send' }))
 
       expect(action).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // A trap for bots, which fill in every field they find. The server emails no
+  // one when it's filled in, so a person must never be able to reach it, and
+  // nor must the browser's autofill.
+  describe('the trap field', () => {
+    it("can't be reached with Tab or a screen reader, or filled in by the browser", async () => {
+      const user = userEvent.setup()
+      renderOfferForm()
+
+      const tabStops = []
+      for (let stop = 0; stop < 5; stop++) {
+        await user.tab()
+        tabStops.push(document.activeElement)
+      }
+
+      // Found by its name, as it's hidden from screen readers and so has no
+      // role to find it by.
+      const trap = document.querySelector('[name="leave_blank"]')
+      expect(trap).toBeInstanceOf(HTMLInputElement)
+      expect(trap).toHaveAttribute('autocomplete', 'off')
+      expect(tabStops).toEqual([
+        screen.getByRole('textbox', { name: 'Name' }),
+        screen.getByRole('textbox', { name: 'Email' }),
+        screen.getByRole('textbox', { name: 'Message' }),
+        screen.getByRole('button', { name: 'Send' }),
+        screen.getByRole('link', { name: 'Cancel' }),
+      ])
+      expect(
+        screen
+          .getAllByRole('textbox')
+          .map((field) => field.getAttribute('name')),
+      ).toEqual(['name', 'email', 'message'])
     })
   })
 
