@@ -29,9 +29,9 @@ export async function sendOffer(
     if (!piece?.openToOffers) notFound()
 
     // The rule is set up in Vercel's dashboard under this ID. If the check
-    // fails, as it does away from Vercel, the offer goes through, and the
-    // error goes to the log.
-    const rateLimited = await checkRateLimit('offers').then(
+    // fails, as it does away from Vercel or after 2 seconds, the offer goes
+    // through, and the error goes to the log.
+    const rateLimited = await checkRateLimit('offers', { timeout: 2_000 }).then(
       (limit) => limit.rateLimited,
       (error) => {
         console.error("The rate limit couldn't be checked:", error)
