@@ -25,8 +25,13 @@ export type OfferCheck =
   | { ok: false; errors: OfferErrors }
 
 // What the offer form's action returns after a send: what the visitor typed,
-// and a message for each field to put right.
-export type OfferFormState = { values: Offer; errors: OfferErrors }
+// a message for each field to put right, and a message if the offer checked
+// out but couldn't be sent.
+export type OfferFormState = {
+  values: Offer
+  errors: OfferErrors
+  notSent?: string
+}
 
 // The form's state before anything is sent.
 export const nothingSent: OfferFormState = {

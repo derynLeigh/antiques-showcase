@@ -1,15 +1,42 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { sendOffer } from '@/app/collection/[slug]/offer/actions'
 import { nothingSent } from '@/lib/offer'
+import type { OfferEmail } from '@/lib/offerEmail'
+import type { Piece } from '@/lib/piece'
 
-const { redirect } = vi.hoisted(() => ({
-  // Next's redirect() throws to stop the action and send the visitor on.
+const { getPiece, notFound, redirect, sendEmail } = vi.hoisted(() => ({
+  getPiece: vi.fn(),
+  sendEmail: vi.fn(async () => {}),
+  // Next's notFound() and redirect() throw to stop the action.
+  notFound: vi.fn(() => {
+    throw new Error('notFound')
+  }),
   redirect: vi.fn(() => {
     throw new Error('redirect')
   }),
 }))
-vi.mock('next/navigation', () => ({ redirect }))
+vi.mock('@/lib/pieces', () => ({ getPiece }))
+vi.mock('next/navigation', () => ({ notFound, redirect }))
+vi.mock('@/lib/sendEmail', () => ({ sendEmail }))
+
+const teaCaddy: Piece = {
+  slug: 'georgian-tea-caddy',
+  title: 'Georgian silver tea caddy',
+  summary: 'An oval silver tea caddy with a domed lid.',
+  made: 'c. 1780',
+  images: [
+    {
+      src: { src: '/hero.jpg', width: 100, height: 100 },
+      alt: 'Oval silver tea caddy with a domed lid, on a linen backdrop',
+    },
+  ],
+  openToOffers: true,
+  featured: false,
+  addedOn: '2026-11-10',
+  sources: [],
+  Body: () => null,
+}
 
 function formData(fields: Record<string, string>) {
   const data = new FormData()
@@ -17,9 +44,26 @@ function formData(fields: Record<string, string>) {
   return data
 }
 
+// An offer that checks out.
+function filledIn() {
+  return formData({
+    name: 'Ada',
+    email: 'ada@example.com',
+    message: 'Is it still for sale?',
+  })
+}
+
 // The checks themselves are tested with checkOffer. These test what the form
 // gets back from the server.
 describe('sendOffer', () => {
+  // Whichever slug is asked for, a piece open to offers with that slug.
+  beforeEach(() => {
+    getPiece.mockImplementation(async (slug: string) => ({
+      ...teaCaddy,
+      slug,
+    }))
+  })
+
   describe('when the offer checks out', () => {
     it("goes to the piece's confirmation page", async () => {
       const sending = sendOffer(
@@ -58,6 +102,121 @@ describe('sendOffer', () => {
     })
   })
 
+  describe('when the offer checks out', () => {
+    // Sent first, so the visitor only reaches the confirmation page once the
+    // offer is on its way. The email uses the checked offer, spaces trimmed.
+    it('emails the offer, naming the piece, before going to the confirmation page', async () => {
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({
+          name: ' Ada ',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        }),
+      )
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+      const [email] = sendEmail.mock.calls[0] as unknown as [OfferEmail]
+      expect(email.subject).toBe('Offer or question: Georgian silver tea caddy')
+      expect(email.replyTo).toBe('ada@example.com')
+      expect(email.text).toContain('From: Ada <ada@example.com>')
+      expect(email.text).toContain('Is the caddy still for sale?')
+      expect(sendEmail.mock.invocationCallOrder[0]).toBeLessThan(
+        redirect.mock.invocationCallOrder[0],
+      )
+    })
+
+    // A second piece, so the email can't name the tea caddy whatever was
+    // looked up.
+    it('names whichever piece was looked up', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        slug: 'pocket-watch',
+        title: 'Silver pocket watch',
+      })
+
+      const sending = sendOffer('pocket-watch', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+      const [email] = sendEmail.mock.calls[0] as unknown as [OfferEmail]
+      expect(email.subject).toBe('Offer or question: Silver pocket watch')
+    })
+  })
+
+  // So the visitor knows to try again, with nothing lost. The error goes to
+  // the server's log, where Vercel keeps it, to find out what went wrong.
+  describe("when the offer can't be sent", () => {
+    it('returns what the visitor typed with a message, and stays on the form', async () => {
+      const failure = new Error(
+        'Resend refused the email (500): Internal error',
+      )
+      sendEmail.mockRejectedValueOnce(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => log.mockRestore())
+
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({
+          name: ' Ada ',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        }),
+      )
+
+      await expect(sending).resolves.toEqual({
+        values: {
+          name: ' Ada ',
+          email: 'ada@example.com',
+          message: 'Is the caddy still for sale?',
+        },
+        errors: {},
+        notSent:
+          "Sorry, your message couldn't be sent. Please try again in a few minutes.",
+      })
+      expect(redirect).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith(
+        "The offer couldn't be emailed:",
+        failure,
+      )
+    })
+  })
+
+  // The slug comes from the offer page, but a visitor could change it. Only a
+  // piece open to offers can have an offer sent about it.
+  describe('when no piece has that slug', () => {
+    it('shows the not-found page, sending nothing and going nowhere', async () => {
+      getPiece.mockResolvedValue(undefined)
+
+      const sending = sendOffer('no-such-piece', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('notFound')
+      expect(getPiece).toHaveBeenCalledWith('no-such-piece')
+      expect(redirect).not.toHaveBeenCalled()
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when the piece isn't open to offers", () => {
+    it('shows the not-found page, sending nothing and going nowhere', async () => {
+      getPiece.mockResolvedValue({
+        ...teaCaddy,
+        slug: 'connie',
+        openToOffers: false,
+      })
+
+      const sending = sendOffer('connie', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('notFound')
+      expect(getPiece).toHaveBeenCalledWith('connie')
+      expect(redirect).not.toHaveBeenCalled()
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+  })
+
   describe('when something needs putting right', () => {
     // What the visitor typed goes back as it was, spaces and all, so the form
     // shows it unchanged.
@@ -75,6 +234,7 @@ describe('sendOffer', () => {
           message: 'Write your message',
         },
       })
+      expect(sendEmail).not.toHaveBeenCalled()
     })
 
     // Only something other than the form, such as a bot, sends no fields.
@@ -93,6 +253,7 @@ describe('sendOffer', () => {
           message: 'Write your message',
         },
       })
+      expect(sendEmail).not.toHaveBeenCalled()
     })
 
     // So the form doesn't show "[object File]" in the fields.
