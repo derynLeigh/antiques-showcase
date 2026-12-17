@@ -222,6 +222,26 @@ describe('sendOffer', () => {
     })
   })
 
+  // A problem with the rate limit mustn't stop genuine offers. Away from
+  // Vercel, as in the smoke build, the check always fails.
+  describe("when the rate limit can't be checked", () => {
+    it('emails the offer anyway, and logs why', async () => {
+      const failure = new Error('`headers` or `request` options are required')
+      checkRateLimit.mockRejectedValueOnce(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => log.mockRestore())
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+      expect(log).toHaveBeenCalledWith(
+        "The rate limit couldn't be checked:",
+        failure,
+      )
+    })
+  })
+
   // The slug comes from the offer page, but a visitor could change it. Only a
   // piece open to offers can have an offer sent about it.
   describe('when no piece has that slug', () => {
