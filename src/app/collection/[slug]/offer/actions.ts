@@ -29,10 +29,14 @@ export async function sendOffer(
     if (!piece?.openToOffers) notFound()
 
     // The rule is set up in Vercel's dashboard under this ID. If the check
-    // fails, as it does away from Vercel, the offer goes through.
+    // fails, as it does away from Vercel, the offer goes through, and the
+    // error goes to the log.
     const rateLimited = await checkRateLimit('offers').then(
       (limit) => limit.rateLimited,
-      () => false,
+      (error) => {
+        console.error("The rate limit couldn't be checked:", error)
+        return false
+      },
     )
     if (rateLimited) {
       return {
