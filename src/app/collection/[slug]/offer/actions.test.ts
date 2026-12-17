@@ -232,6 +232,35 @@ describe('sendOffer', () => {
       )
       expect(sendEmail).not.toHaveBeenCalled()
     })
+
+    // A second piece, so the way to the confirmation page can't be written
+    // for the tea caddy alone.
+    it('goes to the confirmation page of whichever piece it was given', async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('pocket-watch', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/pocket-watch/offer/sent',
+      )
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+  })
+
+  // The form sends the trap field empty with every offer, so an empty one
+  // mustn't count as caught.
+  describe('with the trap field sent empty', () => {
+    it('emails the offer', async () => {
+      const offer = filledIn()
+      offer.append('leave_blank', '')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, offer)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+    })
   })
 
   describe('when something needs putting right', () => {
