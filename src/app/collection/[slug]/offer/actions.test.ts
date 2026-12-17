@@ -217,6 +217,23 @@ describe('sendOffer', () => {
     })
   })
 
+  // The trap field is hidden from people, so only a bot fills it in. The bot
+  // goes where a sent offer would, so it can't tell it was caught.
+  describe('with the trap field filled in', () => {
+    it('goes to the confirmation page, emailing no one', async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/georgian-tea-caddy/offer/sent',
+      )
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+  })
+
   describe('when something needs putting right', () => {
     // What the visitor typed goes back as it was, spaces and all, so the form
     // shows it unchanged.
