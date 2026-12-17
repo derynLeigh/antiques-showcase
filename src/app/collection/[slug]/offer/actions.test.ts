@@ -302,6 +302,18 @@ describe('sendOffer', () => {
       expect(sendEmail).not.toHaveBeenCalled()
     })
 
+    // A bot's offers are never emailed, so they don't use up the limit of
+    // the address they came from.
+    it("doesn't count against the rate limit", async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(checkRateLimit).not.toHaveBeenCalled()
+    })
+
     // A second piece, so the way to the confirmation page can't be written
     // for the tea caddy alone.
     it('goes to the confirmation page of whichever piece it was given', async () => {
@@ -350,6 +362,18 @@ describe('sendOffer', () => {
         },
       })
       expect(sendEmail).not.toHaveBeenCalled()
+    })
+
+    // Only offers that would be emailed count against the rate limit, so a
+    // visitor putting a mistake right isn't held back.
+    it("doesn't count against the rate limit", async () => {
+      await sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({ name: 'Ada', email: 'ada@', message: 'Hello' }),
+      )
+
+      expect(checkRateLimit).not.toHaveBeenCalled()
     })
 
     // Only something other than the form, such as a bot, sends no fields.
