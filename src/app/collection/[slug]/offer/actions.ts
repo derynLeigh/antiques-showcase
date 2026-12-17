@@ -16,6 +16,10 @@ export async function sendOffer(
   _state: OfferFormState,
   formData: FormData,
 ): Promise<OfferFormState> {
+  // Only a bot fills in the hidden trap field. It goes where a sent offer
+  // would, so it can't tell it was caught.
+  if (formData.get('leave_blank')) redirect(`/collection/${slug}/offer/sent`)
+
   const check = checkOffer(formData)
   if (check.ok) {
     // The offer page binds the slug, but a visitor could change it, so only a
