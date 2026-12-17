@@ -109,6 +109,21 @@ export function OfferForm({
         <ErrorMessage id="offer-message-error" message={errors.message} />
       </div>
 
+      {/* A trap for bots, which fill in every field they find. The server
+          emails no one when it's filled in, so it's kept from people, Tab
+          and the browser's autofill. It's placed off the screen rather than
+          hidden outright, as bots skip fields that are hidden outright. The
+          label is for anyone who sees it without the stylesheet. */}
+      <div aria-hidden="true" className="absolute -left-[9999px]">
+        <label htmlFor="offer-leave-blank">Leave this field empty</label>
+        <input
+          id="offer-leave-blank"
+          name="leave_blank"
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </div>
+
       {/* tabIndex -1 lets focus move here without adding a Tab stop. */}
       {state.notSent && (
         <p

@@ -5,17 +5,25 @@ import { nothingSent } from '@/lib/offer'
 import type { OfferEmail } from '@/lib/offerEmail'
 import type { Piece } from '@/lib/piece'
 
-const { getPiece, notFound, redirect, sendEmail } = vi.hoisted(() => ({
-  getPiece: vi.fn(),
-  sendEmail: vi.fn(async () => {}),
-  // Next's notFound() and redirect() throw to stop the action.
-  notFound: vi.fn(() => {
-    throw new Error('notFound')
+const { checkRateLimit, getPiece, notFound, redirect, sendEmail } = vi.hoisted(
+  () => ({
+    // Stands in for Vercel's rate limit, which lets the visitor through unless
+    // a test says otherwise.
+    checkRateLimit: vi.fn(async (_rateLimitId: string, _options?: object) => ({
+      rateLimited: false,
+    })),
+    getPiece: vi.fn(),
+    sendEmail: vi.fn(async () => {}),
+    // Next's notFound() and redirect() throw to stop the action.
+    notFound: vi.fn(() => {
+      throw new Error('notFound')
+    }),
+    redirect: vi.fn(() => {
+      throw new Error('redirect')
+    }),
   }),
-  redirect: vi.fn(() => {
-    throw new Error('redirect')
-  }),
-}))
+)
+vi.mock('@vercel/firewall', () => ({ checkRateLimit }))
 vi.mock('@/lib/pieces', () => ({ getPiece }))
 vi.mock('next/navigation', () => ({ notFound, redirect }))
 vi.mock('@/lib/sendEmail', () => ({ sendEmail }))
@@ -185,6 +193,67 @@ describe('sendOffer', () => {
     })
   })
 
+  // Vercel's rate limit counts each offer that's checked against it, and says
+  // when one visitor has sent too many in a short time.
+  describe('when the visitor has sent too many offers', () => {
+    it('emails no one, and returns what the visitor typed with a message', async () => {
+      checkRateLimit.mockResolvedValueOnce({ rateLimited: true })
+      const typed = {
+        name: 'Ada',
+        email: 'ada@example.com',
+        message: 'Is it still for sale?',
+      }
+
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData(typed),
+      )
+
+      await expect(sending).resolves.toEqual({
+        values: typed,
+        errors: {},
+        notSent:
+          "Sorry, you've sent several messages in a short time. Please try again in 10 minutes.",
+      })
+      expect(sendEmail).not.toHaveBeenCalled()
+      // The rule in Vercel's dashboard is set up under this ID.
+      expect(checkRateLimit.mock.calls[0]?.[0]).toBe('offers')
+    })
+  })
+
+  // A problem with the rate limit mustn't stop genuine offers. Away from
+  // Vercel, as in the smoke build, the check always fails.
+  describe("when the rate limit can't be checked", () => {
+    it('emails the offer anyway, and logs why', async () => {
+      const failure = new Error('`headers` or `request` options are required')
+      checkRateLimit.mockRejectedValueOnce(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => log.mockRestore())
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+      expect(log).toHaveBeenCalledWith(
+        "The rate limit couldn't be checked:",
+        failure,
+      )
+    })
+  })
+
+  // The check has no time limit of its own, so a slow one could hold the
+  // offer up until Vercel ends the action. With a limit, the check fails when
+  // time runs out, and the offer goes through as above.
+  describe('when checking the rate limit', () => {
+    it('gives up after 2 seconds', async () => {
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, filledIn())
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(checkRateLimit).toHaveBeenCalledWith('offers', { timeout: 2_000 })
+    })
+  })
+
   // The slug comes from the offer page, but a visitor could change it. Only a
   // piece open to offers can have an offer sent about it.
   describe('when no piece has that slug', () => {
@@ -217,6 +286,64 @@ describe('sendOffer', () => {
     })
   })
 
+  // The trap field is hidden from people, so only a bot fills it in. The bot
+  // goes where a sent offer would, so it can't tell it was caught.
+  describe('with the trap field filled in', () => {
+    it('goes to the confirmation page, emailing no one', async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/georgian-tea-caddy/offer/sent',
+      )
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+
+    // A bot's offers are never emailed, so they don't use up the limit of
+    // the address they came from.
+    it("doesn't count against the rate limit", async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(checkRateLimit).not.toHaveBeenCalled()
+    })
+
+    // A second piece, so the way to the confirmation page can't be written
+    // for the tea caddy alone.
+    it('goes to the confirmation page of whichever piece it was given', async () => {
+      const trapped = filledIn()
+      trapped.append('leave_blank', 'https://spam.example.com')
+
+      const sending = sendOffer('pocket-watch', nothingSent, trapped)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(redirect).toHaveBeenCalledWith(
+        '/collection/pocket-watch/offer/sent',
+      )
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+  })
+
+  // The form sends the trap field empty with every offer, so an empty one
+  // mustn't count as caught.
+  describe('with the trap field sent empty', () => {
+    it('emails the offer', async () => {
+      const offer = filledIn()
+      offer.append('leave_blank', '')
+
+      const sending = sendOffer('georgian-tea-caddy', nothingSent, offer)
+
+      await expect(sending).rejects.toThrow('redirect')
+      expect(sendEmail).toHaveBeenCalledOnce()
+    })
+  })
+
   describe('when something needs putting right', () => {
     // What the visitor typed goes back as it was, spaces and all, so the form
     // shows it unchanged.
@@ -235,6 +362,18 @@ describe('sendOffer', () => {
         },
       })
       expect(sendEmail).not.toHaveBeenCalled()
+    })
+
+    // Only offers that would be emailed count against the rate limit, so a
+    // visitor putting a mistake right isn't held back.
+    it("doesn't count against the rate limit", async () => {
+      await sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData({ name: 'Ada', email: 'ada@', message: 'Hello' }),
+      )
+
+      expect(checkRateLimit).not.toHaveBeenCalled()
     })
 
     // Only something other than the form, such as a bot, sends no fields.

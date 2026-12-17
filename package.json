@@ -23,6 +23,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/typography": "^0.5.16",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/firewall": "^2.0.2",
     "clsx": "^2.1.1",
     "fast-glob": "^3.3.3",
     "next": "16.4.5",

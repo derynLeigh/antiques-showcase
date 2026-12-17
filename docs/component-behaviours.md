@@ -288,12 +288,14 @@ Replaces the template's `lib/articles.ts`, which was removed in BOB-46. Built te
 
 ### Offers (`src/lib/offer.ts`, `offerEmail.ts`, `sendEmail.ts` and `src/app/collection/[slug]/offer/actions.ts`)
 
-Built test-first in BOB-22, BOB-15 and BOB-60.
+Built test-first in BOB-22, BOB-15, BOB-60 and BOB-63.
 
 - **`offer.ts`:** `checkOffer` checks what the form sent with Zod, and `OfferFormState` is what the action gives back to the form: what was typed, a message per field to put right, and `notSent` when the offer checked out but couldn't be sent.
 - **`offerEmail.ts`:** a pure function that turns an offer into the email: a subject naming the piece, plain text with the visitor's details and a full link to the piece (from `siteUrl()`), and reply-to set to the visitor.
-- **`sendEmail.ts`:** posts the email to Resend's API with `fetch`, from `offers@barnowlantiques.com` to `OFFER_INBOX`. It fails if `RESEND_API_KEY` or `OFFER_INBOX` isn't set, or if Resend refuses the email. `RESEND_API_URL` points it at the smoke build's stand-in.
+- **`sendEmail.ts`:** posts the email to Resend's API with `fetch`, from `offers@barnowlantiques.com` to `OFFER_INBOX`. It fails if `RESEND_API_KEY` or `OFFER_INBOX` isn't set, if Resend refuses the email, or if Resend hasn't answered within 10 seconds, so the action can still tell the visitor before Vercel ends it. `RESEND_API_URL` points it at the smoke build's stand-in.
 - **`sendOffer` (the server action):** for an offer that checks out, it looks up the piece and shows the not-found page unless the piece is open to offers, since a visitor could change the slug. It then emails the offer and goes to the confirmation page. If sending fails, it logs the error for Vercel's logs and returns what was typed with the `notSent` message. `OfferForm` shows that message and moves focus to it.
+- **The trap field (BOB-63):** `OfferForm` has a field named `leave_blank`, hidden from people: placed off the screen, hidden from screen readers, left out of the Tab order and with autofill off. It's placed off the screen rather than hidden outright, as bots skip hidden fields. Bots fill in every field they find, so when it's filled in, `sendOffer` emails no one but still goes to the confirmation page, so the bot can't tell it was caught. The form sends it empty with every offer, and an empty one counts as not filled in.
+- **The rate limit (BOB-63):** once an offer checks out and its piece is open to offers, `sendOffer` asks Vercel's rate limit, through `@vercel/firewall`, whether this visitor has sent too many. If so, it emails no one and returns what was typed with a `notSent` message asking them to try again in 10 minutes. Only offers that would be emailed are counted, so a visitor putting a mistake right isn't held back, and a bot's trapped offers aren't counted either. The check gives up after 2 seconds. If it fails, as it always does away from Vercel, the offer goes through and the error is logged: a problem with the limit mustn't stop genuine offers. The rules are set up in Vercel: see the README.
 
 | Behaviour                                                                                      | Kind                 | Level                                    |
 | ---------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------- |
@@ -302,6 +304,10 @@ Built test-first in BOB-22, BOB-15 and BOB-60.
 | The email goes to Resend with the key, from the site's address to the inbox                    | Drive: done (BOB-60) | Unit, with `fetch` stubbed               |
 | A failed send keeps the visitor on the form, with a focused message and what they typed        | Drive: done (BOB-60) | Unit and component, plus the smoke build |
 | An offer reaches the inbox                                                                     | Drive: done (BOB-60) | Smoke build, through the Resend stand-in |
+| An offer with the trap field filled in emails no one, but still goes to the confirmation page  | Drive: done (BOB-63) | Unit, plus the smoke build               |
+| The trap field can't be seen, reached with Tab, found by a screen reader or filled by autofill | Drive: done (BOB-63) | Component, plus the smoke build          |
+| A visitor over the rate limit stays on the form, with a message and what they typed            | Drive: done (BOB-63) | Unit, with `@vercel/firewall` mocked     |
+| A rate limit that can't be checked lets the offer through, and the error is logged             | Drive: done (BOB-63) | Unit, plus the smoke build               |
 
 ### `formatDate`
 
@@ -328,6 +334,7 @@ Maps an `Image` component into MDX. **Skip**; it's covered when a piece page ren
 ## Test doubles we'll need
 
 - **`next/navigation`:** mock `usePathname` (Header, and Providers when it's tested), `notFound` (the piece, offer and confirmation pages, and `sendOffer`) and `redirect` (`sendOffer`). Next's `notFound()` and `redirect()` throw, so the mocks throw too.
+- **`@vercel/firewall`:** `sendOffer`'s tests mock `checkRateLimit`, which lets every visitor through unless a test says otherwise. In the smoke build the real one runs and always fails, as there's no Vercel to ask, so offers go through.
 - **`@/lib/sendEmail`:** `sendOffer`'s tests mock it, so nothing is sent. Use `mockRejectedValueOnce` for a failed send: clearing mocks keeps an implementation, so a lasting one would fail later tests too.
 - **`fetch`:** `sendEmail`'s tests swap it with `vi.stubGlobal` for one that answers like Resend, and restore it with `vi.unstubAllGlobals`.
 - **Resend, in the browser:** the smoke build's Playwright starts `scripts/resend-stand-in.mjs` beside the site. It keeps each email for the tests to find, and refuses one whose message contains its refusal phrase.

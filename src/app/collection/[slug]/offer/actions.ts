@@ -1,5 +1,6 @@
 'use server'
 
+import { checkRateLimit } from '@vercel/firewall'
 import { notFound, redirect } from 'next/navigation'
 
 import { checkOffer, offerAsTyped, type OfferFormState } from '@/lib/offer'
@@ -16,12 +17,35 @@ export async function sendOffer(
   _state: OfferFormState,
   formData: FormData,
 ): Promise<OfferFormState> {
+  // Only a bot fills in the hidden trap field. It goes where a sent offer
+  // would, so it can't tell it was caught.
+  if (formData.get('leave_blank')) redirect(`/collection/${slug}/offer/sent`)
+
   const check = checkOffer(formData)
   if (check.ok) {
     // The offer page binds the slug, but a visitor could change it, so only a
     // piece open to offers goes any further.
     const piece = await getPiece(slug)
     if (!piece?.openToOffers) notFound()
+
+    // The rule is set up in Vercel's dashboard under this ID. If the check
+    // fails, as it does away from Vercel or after 2 seconds, the offer goes
+    // through, and the error goes to the log.
+    const rateLimited = await checkRateLimit('offers', { timeout: 2_000 }).then(
+      (limit) => limit.rateLimited,
+      (error) => {
+        console.error("The rate limit couldn't be checked:", error)
+        return false
+      },
+    )
+    if (rateLimited) {
+      return {
+        values: offerAsTyped(formData),
+        errors: {},
+        notSent:
+          "Sorry, you've sent several messages in a short time. Please try again in 10 minutes.",
+      }
+    }
 
     // If it can't be sent, the visitor stays on the form to try again, and
     // the error goes to the log, where Vercel keeps it.

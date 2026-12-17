@@ -755,6 +755,54 @@ test.describe('sending an offer', () => {
     expect(errors).toEqual([])
   })
 
+  // A trap for bots: the server emails no one when it's filled in.
+  test.describe('the trap field', () => {
+    // Found by its name, as it's hidden from screen readers and so has no
+    // role to find it by.
+    const trap = (page: Page) => page.locator('[name="leave_blank"]')
+
+    // Visible to a bot, which skips fields that are hidden outright, but off
+    // the screen, where scrolling to it can't bring it into view. Its label
+    // too.
+    test("is there for bots, but can't be seen", async ({ page }) => {
+      await page.goto(`${teaCaddy.path}/offer`)
+
+      await trap(page).scrollIntoViewIfNeeded()
+
+      await expect(trap(page)).toBeVisible()
+      await expect(trap(page)).not.toBeInViewport()
+      // Its label, for anyone who sees the page without the stylesheet, is
+      // off the screen with it.
+      const label = page.getByText('Leave this field empty')
+      await expect(label).toBeAttached()
+      await label.scrollIntoViewIfNeeded()
+      await expect(label).not.toBeInViewport()
+    })
+
+    // The bot goes where a sent offer would, so it can't tell it was caught.
+    test('filled in, goes to the confirmation page, emailing no one', async ({
+      page,
+      request,
+    }) => {
+      const message = uniqueMessage('Cheap watches here')
+      await page.goto(`${teaCaddy.path}/offer`)
+      await page.getByRole('textbox', { name: 'Name' }).fill('Bot')
+      await page.getByRole('textbox', { name: 'Email' }).fill('bot@example.com')
+      await page.getByRole('textbox', { name: 'Message' }).fill(message)
+      await trap(page).fill('https://spam.example.com')
+
+      await page.getByRole('button', { name: 'Send' }).click()
+
+      await expect(page).toHaveURL(`${teaCaddy.path}/offer/sent`)
+      const emails: Record<string, unknown>[] = await (
+        await request.get(standIn)
+      ).json()
+      expect(emails.map((sent) => String(sent.text))).not.toContainEqual(
+        expect.stringContaining(message),
+      )
+    })
+  })
+
   // The message sits on the white panel, or zinc-900 in dark mode.
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
