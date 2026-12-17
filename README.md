@@ -31,12 +31,13 @@ Offers are sent from `offers@barnowlantiques.com`, a domain set up in Resend.
 
 Two rules in the project's Vercel Firewall stop the offer form being used to flood the inbox:
 
-| Rule                   | Set up as                                                                                                                                        | What happens                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `Offers per visitor`   | If **@vercel/firewall** with rate limit ID `offers`, then Rate Limit: fixed window, 600 seconds, 3 requests, then 429                            | `sendOffer` checks it before emailing. A 4th offer within 10 minutes stays on the form with a message  |
-| `Offer flood backstop` | If Method is `POST` and Request Path matches `^/collection/[^/]+/offer$`, then Rate Limit: fixed window, 60 seconds, 20 requests by IP, then 429 | Turns a flood away before the site runs. Only a script would reach it, so it shows no friendly message |
+| Rule                   | Set up as                                                                                                                   | What happens                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Offers per visitor`   | If **@vercel/firewall** with rate limit ID `offers`, then Rate Limit: fixed window, 600 seconds, 3 requests, then 429       | `sendOffer` checks it before emailing. A 4th offer within 10 minutes stays on the form with a message  |
+| `Offer flood backstop` | If Method is `POST` and Header `next-action` exists, then Rate Limit: fixed window, 60 seconds, 20 requests by IP, then 429 | Turns a flood away before the site runs. Only a script would reach it, so it shows no friendly message |
 
 - The rate limit ID must stay `offers`, the ID `sendOffer` checks.
+- The backstop matches by the `next-action` header rather than the path, because Next lets any page receive a server action's POST. `sendOffer` is the site's only server action.
 - The message says "try again in 10 minutes", so change it in `sendOffer` if the first rule's window changes.
 - If the first rule can't be checked, the offer goes through and the error is logged.
 - On previews, the check needs **Protection Bypass for Automation** (Settings → Deployment Protection) and **Automatically expose System Environment Variables** (Settings → Environment Variables), or it can't get past the preview's login.
