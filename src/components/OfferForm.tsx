@@ -111,12 +111,14 @@ export function OfferForm({
 
       {/* A trap for bots, which fill in every field they find. The server
           emails no one when it's filled in, so it's kept from people, Tab
-          and the browser's autofill. */}
+          and the browser's autofill. It's placed off the screen rather than
+          hidden outright, as bots skip fields that are hidden outright. */}
       <input
         name="leave_blank"
         aria-hidden="true"
         tabIndex={-1}
         autoComplete="off"
+        className="absolute -left-[9999px]"
       />
 
       {/* tabIndex -1 lets focus move here without adding a Tab stop. */}
