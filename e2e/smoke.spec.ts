@@ -762,7 +762,8 @@ test.describe('sending an offer', () => {
     const trap = (page: Page) => page.locator('[name="leave_blank"]')
 
     // Visible to a bot, which skips fields that are hidden outright, but off
-    // the screen, where scrolling to it can't bring it into view.
+    // the screen, where scrolling to it can't bring it into view. Its label
+    // too.
     test("is there for bots, but can't be seen", async ({ page }) => {
       await page.goto(`${teaCaddy.path}/offer`)
 
@@ -770,6 +771,12 @@ test.describe('sending an offer', () => {
 
       await expect(trap(page)).toBeVisible()
       await expect(trap(page)).not.toBeInViewport()
+      // Its label, for anyone who sees the page without the stylesheet, is
+      // off the screen with it.
+      const label = page.getByText('Leave this field empty')
+      await expect(label).toBeAttached()
+      await label.scrollIntoViewIfNeeded()
+      await expect(label).not.toBeInViewport()
     })
 
     // The bot goes where a sent offer would, so it can't tell it was caught.

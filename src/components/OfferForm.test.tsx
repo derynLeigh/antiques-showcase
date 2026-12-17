@@ -224,6 +224,23 @@ describe('OfferForm', () => {
           .map((field) => field.getAttribute('name')),
       ).toEqual(['name', 'email', 'message'])
     })
+
+    // Without the stylesheet, as in reader mode or a text browser, the field
+    // shows on the page. Its label tells anyone who sees it not to fill it in,
+    // or their offer would be dropped.
+    it('says to leave it empty, for anyone who sees it without the stylesheet', () => {
+      renderOfferForm()
+
+      // Found by its name, as it's hidden from screen readers and so has no
+      // role to find it by.
+      const trap = document.querySelector('[name="leave_blank"]')
+
+      expect(trap).toBeInstanceOf(HTMLInputElement)
+      const labels = (trap as HTMLInputElement).labels ?? []
+      expect([...labels].map((label) => label.textContent)).toEqual([
+        'Leave this field empty',
+      ])
+    })
   })
 
   // React resets the form when the action returns, so anything typed while
