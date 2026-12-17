@@ -5,17 +5,25 @@ import { nothingSent } from '@/lib/offer'
 import type { OfferEmail } from '@/lib/offerEmail'
 import type { Piece } from '@/lib/piece'
 
-const { getPiece, notFound, redirect, sendEmail } = vi.hoisted(() => ({
-  getPiece: vi.fn(),
-  sendEmail: vi.fn(async () => {}),
-  // Next's notFound() and redirect() throw to stop the action.
-  notFound: vi.fn(() => {
-    throw new Error('notFound')
+const { checkRateLimit, getPiece, notFound, redirect, sendEmail } = vi.hoisted(
+  () => ({
+    // Stands in for Vercel's rate limit, which lets the visitor through unless
+    // a test says otherwise.
+    checkRateLimit: vi.fn(async (_rateLimitId: string) => ({
+      rateLimited: false,
+    })),
+    getPiece: vi.fn(),
+    sendEmail: vi.fn(async () => {}),
+    // Next's notFound() and redirect() throw to stop the action.
+    notFound: vi.fn(() => {
+      throw new Error('notFound')
+    }),
+    redirect: vi.fn(() => {
+      throw new Error('redirect')
+    }),
   }),
-  redirect: vi.fn(() => {
-    throw new Error('redirect')
-  }),
-}))
+)
+vi.mock('@vercel/firewall', () => ({ checkRateLimit }))
 vi.mock('@/lib/pieces', () => ({ getPiece }))
 vi.mock('next/navigation', () => ({ notFound, redirect }))
 vi.mock('@/lib/sendEmail', () => ({ sendEmail }))
@@ -182,6 +190,35 @@ describe('sendOffer', () => {
         "The offer couldn't be emailed:",
         failure,
       )
+    })
+  })
+
+  // Vercel's rate limit counts each offer that's checked against it, and says
+  // when one visitor has sent too many in a short time.
+  describe('when the visitor has sent too many offers', () => {
+    it('emails no one, and returns what the visitor typed with a message', async () => {
+      checkRateLimit.mockResolvedValueOnce({ rateLimited: true })
+      const typed = {
+        name: 'Ada',
+        email: 'ada@example.com',
+        message: 'Is it still for sale?',
+      }
+
+      const sending = sendOffer(
+        'georgian-tea-caddy',
+        nothingSent,
+        formData(typed),
+      )
+
+      await expect(sending).resolves.toEqual({
+        values: typed,
+        errors: {},
+        notSent:
+          "Sorry, you've sent several messages in a short time. Please try again in 10 minutes.",
+      })
+      expect(sendEmail).not.toHaveBeenCalled()
+      // The rule in Vercel's dashboard is set up under this ID.
+      expect(checkRateLimit.mock.calls[0]?.[0]).toBe('offers')
     })
   })
 
